@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Copier implements both "copy" (baseline) and "sync" (incremental).
@@ -23,15 +24,15 @@ type Copier struct {
 	log    *Logger
 	filter *Filter
 
-	dirMu sync.Mutex
-	dirs  []*Entry
+	dirs  *dirStore
+	start time.Time
 
 	links   linkTable
 	bufPool sync.Pool
 }
 
 func NewCopier(opt *Options, st *Stats, log *Logger, f *Filter) *Copier {
-	c := &Copier{opt: opt, st: st, log: log, filter: f}
+	c := &Copier{opt: opt, st: st, log: log, filter: f, dirs: newDirStore(), start: time.Now()}
 	c.links.m = map[[2]uint64]*linkRec{}
 	c.bufPool.New = func() any { b := make([]byte, opt.BufSize); return &b }
 	return c
@@ -48,23 +49,39 @@ func (c *Copier) Run(ctx context.Context) error {
 	if _, err := os.Stat(c.opt.Dst); err == nil {
 		c.opt.targetCI = c.opt.targetCI || probeCaseInsensitive(c.opt.Dst)
 	}
+	defer c.dirs.cleanup()
 	w := &Walker{
-		Root: c.opt.Src, Parallel: c.opt.Parallel, Filter: c.filter, Stats: c.st, Part: c.opt.Part,
-		OnDir:   c.onDir,
-		OnEntry: c.onEntry,
-		OnError: c.fail,
+		Root: c.opt.Src, Parallel: c.opt.Parallel, Filter: c.filter, Stats: c.st, Part: c.opt.Part, QoS: c.opt.QoS,
+		OnDir:      c.prepareDir,
+		OnEntry:    c.onEntry,
+		OnError:    c.fail,
+		TrackNames: c.opt.Delete,
+		FoldNames:  c.opt.targetCI,
+	}
+	if c.opt.targetCI {
+		w.OnBatch = c.dropCaseCollisions
+	}
+	if c.opt.Delete {
+		w.OnDirDone = func(ctx context.Context, d *Entry, ds *DirState) {
+			if c.opt.Part.OwnsShared(d.Rel) {
+				c.deleteExtras(d, c.dst(d.Rel), ds)
+			}
+		}
 	}
 	err := w.Run(ctx)
 	if err != nil {
 		return err
+	}
+	if c.dirs.spilled() {
+		c.log.Info("directory list spilled to disk (%d+ directories)", dirSpillAt)
 	}
 	c.finishDirs(ctx)
 	return ctx.Err()
 }
 
 func (c *Copier) fail(rel string, err error) {
-	if errors.Is(err, context.Canceled) {
-		return // interrupted by the user: the file is simply not done yet
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return // interrupted or time limit: the file is simply not done yet
 	}
 	c.st.Errors.Add(1)
 	c.log.Error(rel, err)
@@ -75,24 +92,12 @@ func (c *Copier) warn(rel string, err error) {
 	c.log.Warn(rel, err)
 }
 
-func (c *Copier) onDir(ctx context.Context, d *Entry, children []*Entry) ([]*Entry, error) {
-	children = c.dropCaseCollisions(children)
-	return children, c.prepareDir(d, children)
-}
-
 // dropCaseCollisions skips names that would overwrite each other on a
 // case-insensitive target (e.g. "Report.txt" and "report.txt" going to SMB).
-func (c *Copier) dropCaseCollisions(children []*Entry) []*Entry {
-	if !c.opt.targetCI {
-		return children
-	}
-	col := caseCollisions(children)
-	if len(col) == 0 {
-		return children
-	}
-	out := children[:0:0]
-	for _, ch := range children {
-		if other, ok := col[ch]; ok {
+func (c *Copier) dropCaseCollisions(ctx context.Context, d *Entry, batch []*Entry, ds *DirState) []*Entry {
+	out := batch[:0]
+	for _, ch := range batch {
+		if other, ok := ds.Collision(filepath.Base(ch.Rel)); ok {
 			c.st.CaseCollisions.Add(1)
 			c.fail(ch.Rel, fmt.Errorf("skipped: name differs only by case from %q and the target is case-insensitive", other))
 			continue
@@ -102,7 +107,7 @@ func (c *Copier) dropCaseCollisions(children []*Entry) []*Entry {
 	return out
 }
 
-func (c *Copier) prepareDir(d *Entry, children []*Entry) error {
+func (c *Copier) prepareDir(ctx context.Context, d *Entry) error {
 	dst := c.dst(d.Rel)
 	fi, err := os.Lstat(dst)
 	if err == nil && !fi.IsDir() {
@@ -131,52 +136,68 @@ func (c *Copier) prepareDir(d *Entry, children []*Entry) error {
 		if !c.opt.DryRun {
 			ensureDirWritable(dst, fi)
 		}
-		if c.opt.Delete && c.opt.Part.OwnsShared(d.Rel) {
-			c.deleteExtras(d, dst, children)
-		}
 	}
-	if c.opt.Part.OwnsShared(d.Rel) {
-		c.dirMu.Lock()
-		c.dirs = append(c.dirs, d)
-		c.dirMu.Unlock()
+	if c.opt.Part.OwnsShared(d.Rel) && !c.opt.DryRun {
+		c.dirs.add(d)
 	}
 	return nil
 }
 
-func (c *Copier) deleteExtras(d *Entry, dst string, children []*Entry) {
-	des, err := os.ReadDir(dst)
+// deleteExtras removes target entries that the source no longer has. It
+// runs after the source directory was listed completely, while its
+// children may still be copying, so in-flight temp files are left alone.
+func (c *Copier) deleteExtras(d *Entry, dst string, ds *DirState) {
+	f, err := os.Open(dst)
 	if err != nil {
 		if !c.opt.DryRun {
 			c.fail(d.Rel, err)
 		}
 		return
 	}
-	src := make(map[string]struct{}, len(children))
-	for _, ch := range children {
-		src[filepath.Base(ch.Rel)] = struct{}{}
-	}
-	for _, de := range des {
-		name := de.Name()
-		if _, ok := src[name]; ok {
-			continue
+	defer f.Close()
+	for {
+		des, rerr := f.ReadDir(readBatch)
+		for _, de := range des {
+			c.maybeDelete(d, dst, de, ds)
 		}
-		rel := filepath.Join(d.Rel, name)
-		if !isTmpName(name) && c.filter.Excluded(rel, de.IsDir()) {
-			continue // excluded in source: leave target alone
-		}
-		// The source may hold the name but it failed to stat; be conservative.
-		if _, err := os.Lstat(filepath.Join(d.Path, name)); err == nil {
-			continue
-		}
-		c.log.Action("delete", rel)
-		if !c.opt.DryRun {
-			if err := removeAll(filepath.Join(dst, name)); err != nil {
-				c.fail(rel, fmt.Errorf("delete: %w", err))
-				continue
+		if rerr != nil || len(des) == 0 {
+			if rerr != nil && rerr != io.EOF {
+				c.fail(d.Rel, rerr)
 			}
+			return
 		}
-		c.st.Deleted.Add(1)
 	}
+}
+
+func (c *Copier) maybeDelete(d *Entry, dst string, de os.DirEntry, ds *DirState) {
+	name := de.Name()
+	rel := filepath.Join(d.Rel, name)
+	if isTmpName(name) {
+		// only temp files left over from an earlier, interrupted run
+		if fi, err := de.Info(); err != nil || !fi.ModTime().Before(c.start.Add(-time.Minute)) {
+			return
+		}
+	} else {
+		if present, _ := ds.Has(name); present {
+			return
+		}
+		// Not listed (or the directory was too large to track names in
+		// memory): confirm with the source before deleting anything.
+		if _, err := os.Lstat(filepath.Join(d.Path, name)); err == nil {
+			return
+		}
+		if c.filter.Excluded(rel, de.IsDir()) {
+			return // excluded in source: leave target alone
+		}
+	}
+	c.log.Action("delete", rel)
+	if !c.opt.DryRun {
+		if err := removeAll(filepath.Join(dst, name)); err != nil {
+			c.fail(rel, fmt.Errorf("delete: %w", err))
+			return
+		}
+	}
+	c.st.Deleted.Add(1)
 }
 
 func (c *Copier) onEntry(ctx context.Context, e *Entry) {
@@ -305,7 +326,7 @@ func (c *Copier) writeFile(ctx context.Context, e *Entry, dst string) (err error
 			return ctx.Err()
 		}
 		n, rerr := io.ReadFull(in, buf)
-		if err = c.opt.Limiter.Wait(ctx, n); err != nil {
+		if err = c.opt.QoS.WaitBytes(ctx, n); err != nil {
 			return err
 		}
 		if n > 0 {
@@ -410,23 +431,16 @@ func (c *Copier) finishDirs(ctx context.Context) {
 	if c.opt.DryRun {
 		return
 	}
-	levels := map[int][]*Entry{}
-	maxD := 0
-	for _, d := range c.dirs {
-		n := depth(d.Rel)
-		levels[n] = append(levels[n], d)
-		if n > maxD {
-			maxD = n
-		}
-	}
-	for lvl := maxD; lvl >= 0 && ctx.Err() == nil; lvl-- {
-		ch := make(chan *Entry)
+	err := c.dirs.eachLevel(func(lvl int, dirs <-chan *Entry) {
 		var wg sync.WaitGroup
 		for i := 0; i < c.opt.Parallel; i++ {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				for d := range ch {
+				for d := range dirs {
+					if ctx.Err() != nil {
+						continue // drain
+					}
 					dst := c.dst(d.Rel)
 					if dfi, err := os.Lstat(dst); err == nil &&
 						timeEqual(dfi.ModTime(), d.MTime, c.opt.Window) && len(metaDiff(d, dst, dfi, c.opt)) == 0 {
@@ -436,11 +450,10 @@ func (c *Copier) finishDirs(ctx context.Context) {
 				}
 			}()
 		}
-		for _, d := range levels[lvl] {
-			ch <- d
-		}
-		close(ch)
 		wg.Wait()
+	})
+	if err != nil {
+		c.fail("", fmt.Errorf("directory metadata pass: %w", err))
 	}
 }
 

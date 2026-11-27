@@ -1,4 +1,4 @@
-# fsmig 사용 설명서 (v1.0.0)
+# fsmig 사용 설명서 (v1.1.0)
 
 fsmig는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
 Linux, AIX, Solaris, FreeBSD, macOS, Windows에서 같은 명령어로 동작하며, 실행 파일 하나만 있으면 됩니다.
@@ -12,19 +12,19 @@ fsmig는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리�
 ### 배포 폴더 구성
 
 ```
-fsmig-1.0.0/
-├── fsmig-1.0.0-linux-amd64          Linux x86_64
-├── fsmig-1.0.0-linux-arm64          Linux ARM64
-├── fsmig-1.0.0-linux-ppc64le        Linux POWER
-├── fsmig-1.0.0-linux-s390x          Linux on IBM Z
-├── fsmig-1.0.0-aix-ppc64            AIX
-├── fsmig-1.0.0-solaris-amd64        Solaris x86
-├── fsmig-1.0.0-illumos-amd64        illumos (OmniOS 등)
-├── fsmig-1.0.0-freebsd-amd64        FreeBSD
-├── fsmig-1.0.0-darwin-amd64         macOS Intel
-├── fsmig-1.0.0-darwin-arm64         macOS Apple Silicon
-├── fsmig-1.0.0-windows-amd64.exe    Windows x64
-├── fsmig-1.0.0-windows-arm64.exe    Windows ARM64
+fsmig-1.1.0/
+├── fsmig-1.1.0-linux-amd64          Linux x86_64
+├── fsmig-1.1.0-linux-arm64          Linux ARM64
+├── fsmig-1.1.0-linux-ppc64le        Linux POWER
+├── fsmig-1.1.0-linux-s390x          Linux on IBM Z
+├── fsmig-1.1.0-aix-ppc64            AIX
+├── fsmig-1.1.0-solaris-amd64        Solaris x86
+├── fsmig-1.1.0-illumos-amd64        illumos (OmniOS 등)
+├── fsmig-1.1.0-freebsd-amd64        FreeBSD
+├── fsmig-1.1.0-darwin-amd64         macOS Intel
+├── fsmig-1.1.0-darwin-arm64         macOS Apple Silicon
+├── fsmig-1.1.0-windows-amd64.exe    Windows x64
+├── fsmig-1.1.0-windows-arm64.exe    Windows ARM64
 ├── SHA256SUMS                       무결성 확인용
 ├── USER_GUIDE.md                    이 문서
 ├── README.md
@@ -37,17 +37,17 @@ fsmig-1.0.0/
 ### Unix에서 실행
 
 ```sh
-cp fsmig-1.0.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
+cp fsmig-1.1.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
 chmod +x /tmp/fsmig
 /tmp/fsmig version
 ```
 
-이름을 바꾸지 않고 `./fsmig-1.0.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
+이름을 바꾸지 않고 `./fsmig-1.1.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
 이 문서의 예시는 편의상 `fsmig`라고 적었습니다.
 
 ### Windows에서 실행
 
-`fsmig-1.0.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
+`fsmig-1.1.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
 그다음 **관리자 권한 명령 프롬프트**에서 실행합니다.
 
 ```bat
@@ -59,8 +59,8 @@ C:	oolssmig.exe version
 컨트롤러 서버에 **배포 폴더를 통째로 복사**하고, 그 폴더 안의 실행 파일로 `remote`를 실행합니다.
 
 ```sh
-cd fsmig-1.0.0
-./fsmig-1.0.0-linux-amd64 remote -hosts hosts.txt ...
+cd fsmig-1.1.0
+./fsmig-1.1.0-linux-amd64 remote -hosts hosts.txt ...
 ```
 
 `remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.fsmig/`에 자동으로 복사한 뒤 실행합니다.
@@ -230,7 +230,82 @@ ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `fsmig copy -plan 
 
 ---
 
-## 6. 옵션 요약
+## 6. 부하 제어: 대역폭, 파일 수, 시간대 스케줄, 종료 시각
+
+운영 중인 NAS에 부담을 주지 않도록 속도를 조절합니다. scan, copy, sync, verify에 모두 쓸 수 있고, `fsmig remote`로 실행하면 각 노드에 그대로 전달됩니다.
+
+| 옵션 | 기능 | 예시 |
+|---|---|---|
+| `-parallel N` | 동시 작업 수 (멀티스레드) | `-parallel 32` |
+| `-bwlimit RATE` | 초당 전송량 상한 | `-bwlimit 200M` |
+| `-files-per-sec N` | 초당 처리 파일 수 상한. NAS 메타데이터 부하를 보호 | `-files-per-sec 3000` |
+| `-schedule "규칙"` | 요일·시간대별로 속도를 자동으로 바꿈. 실행 중에도 적용 | 아래 참고 |
+| `-stop-at HH:MM` | 지정 시각에 안전하게 멈춤 | `-stop-at 07:30` |
+| `-max-time 기간` | 지정 시간이 지나면 안전하게 멈춤 | `-max-time 8h` |
+
+### 시간대별 QoS 스케줄
+
+```sh
+fsmig sync -acl -delete \
+  -schedule "Mon-Fri 08:00-19:00=100M/2000; Mon-Fri 12:00-13:00=pause; Sat,Sun 00:00-24:00=1G; *=0" \
+  /mnt/old /mnt/new
+```
+
+| 규칙 | 의미 |
+|---|---|
+| `Mon-Fri 08:00-19:00=100M/2000` | 평일 업무 시간: 100 MiB/s, 초당 2,000개 |
+| `Mon-Fri 12:00-13:00=pause` | 평일 점심시간: 일시 정지 |
+| `Sat,Sun 00:00-24:00=1G` | 주말: 1 GiB/s |
+| `22:00-06:00=0` | 매일 밤(자정을 넘는 구간): 무제한 |
+| `*=0` | 어떤 규칙에도 해당하지 않을 때: 무제한 |
+
+- **규칙 순서:** 위에서부터 **처음 맞는 규칙**이 적용됩니다. 점심 정지처럼 좁은 구간을 넓은 구간보다 앞에 두세요.
+- **속도 값:**
+  - `100M`: 대역폭
+  - `100M/2000`: 대역폭/초당 파일 수
+  - `/2000`: 초당 파일 수만
+  - `0` 또는 `unlimited`: 무제한
+  - `pause`: 일시 정지
+- **요일:** `Mon`~`Sun` 또는 `월`~`일`을 씁니다. 범위(`Mon-Fri`)와 목록(`Sat,Sun`)을 쓸 수 있습니다.
+- **시각 기준:** 실행하는 서버의 현지 시각입니다.
+- **속도 변경 알림:** 속도가 바뀔 때마다 `qos 08:00: bandwidth 100.0 MiB/s, 2000 files/s`처럼 화면과 로그에 남습니다.
+
+### 작업 시간 창 운영 예시
+
+야간에만 복사하고 아침 7시 30분에 멈춘 뒤, 다음 날 밤에 이어서 진행합니다.
+
+```sh
+# crontab: 매일 20:00 시작, 07:30 자동 종료. 다음 날 이어서 진행
+0 20 * * *  fsmig sync -acl -delete -stop-at 07:30 -log /var/log/fsmig.log /mnt/old /mnt/new
+```
+
+시간 제한으로 멈추면 종료 코드는 **5**입니다. 진행 중이던 파일은 정리되고, 다시 실행하면 이어서 진행합니다.
+
+---
+
+## 7. 대용량 환경 (파일 수억 개, 초대형 디렉터리)
+
+- **디렉터리 읽기:** 디렉터리는 1만 개씩 나눠 읽고, 파일 정보 조회는 병렬로 처리합니다. 한 디렉터리에 파일이 수백만 개 있어도 메모리를 많이 쓰지 않습니다.
+- **원본 이름 목록:** 한 디렉터리의 원본 이름 목록은 20만 개까지만 메모리에 둡니다. 그보다 크면 삭제 대상인지 확인할 때 원본을 직접 조회하는 방식으로 자동 전환합니다.
+- **디렉터리 목록:** 복사 뒤 시각·권한을 맞추기 위한 디렉터리 목록은 20만 개를 넘으면 임시 디스크로 내려갑니다. 위치는 `TMPDIR`(Unix) 또는 `TMP`(Windows)로 지정합니다.
+- **멀티스레드:** 원격 NAS는 왕복 지연이 크므로, 작은 파일이 많으면 `-parallel`을 32~64로 높이세요.
+- **여러 서버:** 그래도 느리면 5장의 `fsmig remote`로 서버 여러 대에 나눕니다.
+
+**실측 (Linux VM, CPU 8코어, 로컬 디스크, 파일 50만 개, 그중 한 디렉터리에 20만 개)**
+
+| 작업 | 시간 | 최대 메모리 |
+|---|---|---|
+| scan | 1.4초 | 52 MB |
+| copy (전체 복사) | 63초 (초당 약 7,900개) | 61 MB |
+| sync (변경 없음) | 2.0초 | 34 MB |
+| sync -delete (1,000개 삭제 반영) | 2.3초 | 42 MB |
+| verify -data | 6.7초 | 87 MB |
+
+실제 속도는 NAS 성능과 네트워크에 따라 달라집니다. 먼저 `scan`으로 규모를 확인하고, 일부 디렉터리로 시험 복사해서 속도를 측정해 보세요.
+
+---
+
+## 8. 옵션 요약
 
 ### 공통
 
@@ -242,6 +317,7 @@ ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `fsmig copy -plan 
 | `-report 파일` | 결과 보고서. `.html` 또는 `.json` |
 | `-progress 10s` | 진행 표시 간격. `0`이면 끕니다 |
 | `-v` | 모든 작업과 차이점을 화면에 출력 |
+| `-bwlimit`, `-files-per-sec`, `-schedule`, `-stop-at`, `-max-time` | 부하 제어 (6장) |
 
 ### copy / sync
 
@@ -250,7 +326,6 @@ ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `fsmig copy -plan 
 | `-acl` | ACL 복사. Unix는 xattr 전체(POSIX·NFSv4 ACL 포함), Windows는 보안 설명자 |
 | `-ads` | NTFS 대체 데이터 스트림 (Windows) |
 | `-idmap 파일` | uid/gid, SID 변환 |
-| `-bwlimit 200M` | 초당 전송량 상한 |
 | `-noperm` | 권한·소유자·속성을 적용하지 않음 (NFS→SMB처럼 프로토콜이 다를 때) |
 | `-noowner` | root로 실행해도 uid/gid는 보존하지 않음 |
 | `-preserve-atime` | 원본을 읽은 뒤 원본의 접근 시각을 되돌림 |
@@ -299,7 +374,7 @@ fsmig help
 
 ---
 
-## 7. 종료 코드 (스크립트·스케줄러용)
+## 9. 종료 코드 (스크립트·스케줄러용)
 
 | 코드 | 의미 |
 |---|---|
@@ -308,6 +383,7 @@ fsmig help
 | 2 | verify에서 차이 발견 |
 | 3 | 사용법 오류 |
 | 4 | 원격 노드 실패 (접속 불가, 점검 실패) |
+| 5 | `-stop-at`/`-max-time`으로 멈춤. 다시 실행하면 이어서 진행 |
 | 130 | 사용자가 중단 |
 
 컷오버 스크립트 예시:
@@ -319,7 +395,7 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 
 ---
 
-## 8. 문제 해결
+## 10. 문제 해결
 
 | 증상 | 조치 |
 |---|---|
@@ -330,11 +406,13 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 | 매번 mtime이 다르다고 나옴 | 대상의 시각 정밀도가 낮습니다. `-mtime-window 2s`를 사용합니다 |
 | 대상에 `.fsmig-tmp-*` 파일이 남음 | 강제 종료(kill -9)된 흔적입니다. `sync -delete`가 정리합니다 |
 | remote에서 `version mismatch` | 컨트롤러와 같은 버전의 바이너리를 `-bin-dir`로 지정합니다 |
+| 업무 시간에 NAS 응답이 느려짐 | `-schedule`로 업무 시간대 속도와 초당 파일 수를 낮추고, `-parallel`도 줄입니다 |
+| 작업이 아침까지 안 끝남 | `-stop-at 07:30`으로 멈추고 다음 날 같은 명령을 실행하면 이어서 진행합니다 |
 | remote에서 `Permission denied (publickey)` | `ssh 호스트 true`가 비밀번호 없이 되도록 키를 등록합니다 |
 
 ---
 
-## 9. 현재 버전의 제약
+## 11. 현재 버전의 제약
 
 - **AIX와 Solaris의 ACL:** 아직 복사하지 않습니다. 권한, 소유자, 시각은 보존합니다.
 - **NFS↔SMB 교차 이전:** POSIX 권한을 NTFS ACL로 자동 변환하지 않습니다. `-noperm`으로 데이터만 옮기고 대상의 상속 ACL을 쓰세요.

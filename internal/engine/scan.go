@@ -5,6 +5,7 @@ import (
 	"container/heap"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -120,14 +121,24 @@ func (s *Scanner) Run(ctx context.Context) error {
 		defer func() { s.idxGz.Close(); s.idxF.Close() }()
 	}
 	w := &Walker{
-		Root: s.opt.Src, Parallel: s.opt.Parallel, Filter: s.f, Stats: s.st,
-		OnDir: func(ctx context.Context, d *Entry, children []*Entry) ([]*Entry, error) {
+		Root: s.opt.Src, Parallel: s.opt.Parallel, Filter: s.f, Stats: s.st, QoS: s.opt.QoS,
+		FoldNames: true,
+		OnDir: func(ctx context.Context, d *Entry) error {
 			s.observe(d)
-			s.checkNames(children)
-			return children, nil
+			return nil
+		},
+		OnBatch: func(ctx context.Context, d *Entry, batch []*Entry, ds *DirState) []*Entry {
+			s.checkNames(batch, ds)
+			return batch
 		},
 		OnEntry: func(ctx context.Context, e *Entry) { s.observe(e) },
-		OnError: func(rel string, err error) { s.st.Errors.Add(1); s.log.Error(rel, err) },
+		OnError: func(rel string, err error) {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return
+			}
+			s.st.Errors.Add(1)
+			s.log.Error(rel, err)
+		},
 	}
 	err := w.Run(ctx)
 	s.Result = s.result()
@@ -145,12 +156,14 @@ func (s *Scanner) Run(ctx context.Context) error {
 
 // checkNames reports names that will not survive a move to Windows/SMB:
 // case-only differences and characters or names NTFS rejects.
-func (s *Scanner) checkNames(children []*Entry) {
-	for e, other := range caseCollisions(children) {
-		s.st.CaseCollisions.Add(1)
-		s.log.Diff(e.Rel, "case-collision", "differs only by case from "+other)
+func (s *Scanner) checkNames(batch []*Entry, ds *DirState) {
+	for _, e := range batch {
+		if other, ok := ds.Collision(filepath.Base(e.Rel)); ok {
+			s.st.CaseCollisions.Add(1)
+			s.log.Diff(e.Rel, "case-collision", "differs only by case from "+other)
+		}
 	}
-	for _, e := range children {
+	for _, e := range batch {
 		if p := windowsNameProblem(filepath.Base(e.Rel)); p != "" {
 			s.st.BadNames.Add(1)
 			s.log.Diff(e.Rel, "windows-name", p)

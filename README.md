@@ -41,12 +41,13 @@ fsmig.exe verify -data -acl -ads \\oldfs\share\dept \\newfs\share\dept
 | 필터 | `-exclude "*.tmp"`, `-exclude "logs/2020/*"`, `-exclude "cache/"`(디렉터리만), 반복 지정 가능 |
 | 리포트 | 콘솔 요약, `-report x.html` / `x.json`, `-log` 파일별 로그, `scan -index` 전체 카탈로그(JSONL.gz) |
 | 안전장치 | `-dry-run`, 원본과 대상 경로가 겹치면 거부, Ctrl+C로 안전하게 중단 |
-| 대역폭 제한 | `-bwlimit 200M`: 프로세스 하나당 초당 바이트 수 상한. 업무 시간 중 sync에 사용 |
+| 부하 제어 (QoS) | `-bwlimit 200M`(대역폭), `-files-per-sec 3000`(메타데이터 부하), `-schedule "Mon-Fri 08:00-19:00=100M/2000; 12:00-13:00=pause; *=0"`(요일·시간대별 자동 조절, 일시 정지), `-stop-at 07:30`/`-max-time 8h`(지정 시각에 안전하게 멈추고 다음 실행에서 이어서 진행) |
+| 대용량 | 디렉터리를 1만 개씩 나눠 읽고 stat를 병렬 처리해, 한 디렉터리에 파일이 수백만 개여도 문제없음. 디렉터리 목록은 20만 개를 넘으면 디스크로 내려 메모리 사용이 일정. 실측: 파일 50만 개 copy 63초, 최대 메모리 61MB |
 | ID 매핑 | `-idmap FILE`: Unix는 uid/gid와 POSIX ACL 항목 안의 ID까지 변환. Windows는 소유자·그룹·모든 ACE의 SID를 변환(도메인 이전). 확인할 수 없는 SID는 `fallback-owner`/`fallback-group`으로 대체. 예시: [examples/idmap.example](examples/idmap.example) |
 | Windows/SMB 사전 점검 | `scan`이 대소문자만 다른 이름, 예약어(CON, AUX…), 금지 문자(`:?*` 등), 끝 공백·점을 찾아 보고. `copy`는 대상이 대소문자를 구분하지 않으면 충돌하는 이름을 덮어쓰지 않고 오류로 남김 |
 | 분산 실행 | `scan -plan-nodes N`이 하위 트리를 용량과 파일 수 기준으로 N개 노드에 균등 배분해 `plan.json` 생성. 각 서버에서 `-plan plan.json -node K`로 실행 |
 
-종료 코드: `0` 정상, `1` 오류 발생, `2` verify에서 차이 발견, `3` 사용법 오류, `4` 원격 노드 실패(접속 불가·점검 실패), `130` 중단.
+종료 코드: `0` 정상, `1` 오류 발생, `2` verify에서 차이 발견, `3` 사용법 오류, `4` 원격 노드 실패(접속 불가·점검 실패), `5` 시간 제한으로 멈춤(다시 실행하면 이어서 진행), `130` 중단.
 스크립트나 스케줄러에서 컷오버 조건으로 쓸 수 있습니다.
 
 ## 여러 서버로 분산 실행

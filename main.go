@@ -45,6 +45,16 @@ common options:
   -progress DUR       progress interval, 0 = off (default 10s)
   -v                  print every action / difference
 
+throttling and time limits (all commands; fsmig remote passes them to every node):
+  -bwlimit RATE       bytes/s per process, e.g. 200M (not scan)
+  -files-per-sec N    entries visited per second (protects NAS metadata performance)
+  -schedule "RULES"   weekly QoS; first matching rule wins, rules separated by ';'
+                      "Mon-Fri 08:00-19:00=100M/2000; 12:00-13:00=pause; *=0"
+                      RATE = 100M (bytes/s) | 100M/2000 (+files/s) | /2000 | 0 (unlimited) | pause
+                      days: Mon..Sun or 월..일, ranges/lists; times may cross midnight
+  -stop-at HH:MM      stop cleanly at this local time ("YYYY-MM-DD HH:MM" also ok)
+  -max-time DUR       stop cleanly after this long (e.g. 8h); rerun to continue
+
 copy, sync:
   -acl                copy ACLs: Unix xattrs incl. POSIX/NFSv4 ACLs; Windows owner/DACL/SACL
   -ads                copy NTFS alternate data streams (Windows)
@@ -53,7 +63,6 @@ copy, sync:
   -preserve-atime     restore source access times after reading
   -mtime-window DUR   treat mtimes within DUR as equal (e.g. 2s for FAT/some SMB)
   -dry-run            show what would change, change nothing
-  -bwlimit RATE       limit throughput per process, e.g. 200M (bytes/s)
   -idmap FILE         translate owners: uid/gid (incl. POSIX ACL entries) and Windows
                       SIDs (owner, group, every ACE), with fallback owner/group
   -plan FILE -node K  distributed run: handle only node K's share (see scan -plan-nodes)
@@ -65,7 +74,7 @@ verify:
   -data               compare file contents byte-by-byte (default: metadata only)
   -acl, -ads, -noperm, -noowner, -mtime-window, -preserve-atime   as above
   -noextra            don't report entries that exist only in target
-  -bwlimit, -idmap, -plan/-node                                   as above
+  -idmap, -plan/-node                                             as above
 
 scan:
   -index FILE         write a gzipped JSON-lines catalog of every entry
@@ -93,7 +102,8 @@ remote (run on many hosts over ssh; uses your ssh config, keys and known_hosts):
   -ssh CMD, -scp CMD  client programs (default ssh, scp)
   -ssh-opt "OPTS"     extra options for ssh and scp, repeatable ("-o Port=2222", "-i key")
 
-exit status: 0 ok, 1 errors, 2 differences found (verify), 3 usage, 130 interrupted
+exit status: 0 ok, 1 errors, 2 differences found (verify), 3 usage, 4 remote node failure,
+             5 stopped by -stop-at/-max-time (rerun to continue), 130 interrupted
 `
 
 func defaultParallel() int {
@@ -148,7 +158,9 @@ func run(args []string) int {
 	opt := &engine.Options{Command: cmd}
 	var excludes multiFlag
 	var noOwner bool
-	var bw, idmapFile, planFile string
+	var bw, idmapFile, planFile, schedule, stopAt string
+	var filesPerSec int64
+	var maxTime time.Duration
 	node := -1
 	fl := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fl.Usage = usage
@@ -158,6 +170,10 @@ func run(args []string) int {
 	fl.StringVar(&opt.Report, "report", "", "")
 	fl.DurationVar(&opt.Progress, "progress", 10*time.Second, "")
 	fl.BoolVar(&opt.Verbose, "v", false, "")
+	fl.Int64Var(&filesPerSec, "files-per-sec", 0, "")
+	fl.StringVar(&schedule, "schedule", "", "")
+	fl.StringVar(&stopAt, "stop-at", "", "")
+	fl.DurationVar(&maxTime, "max-time", 0, "")
 	if cmd != "scan" {
 		fl.BoolVar(&opt.ACL, "acl", false, "")
 		fl.BoolVar(&opt.ADS, "ads", false, "")
@@ -228,7 +244,29 @@ func run(args []string) int {
 			return 3
 		}
 		opt.BWLimit = n
-		opt.Limiter = engine.NewLimiter(n)
+	}
+	var sched *engine.Schedule
+	if schedule != "" {
+		if sched, err = engine.ParseSchedule(schedule); err != nil {
+			fmt.Fprintln(os.Stderr, "fsmig: -schedule:", err)
+			return 3
+		}
+	}
+	if filesPerSec < 0 {
+		fmt.Fprintln(os.Stderr, "fsmig: -files-per-sec must be >= 0")
+		return 3
+	}
+	var deadline time.Time
+	if stopAt != "" {
+		if deadline, err = engine.ParseStopAt(stopAt, time.Now()); err != nil {
+			fmt.Fprintln(os.Stderr, "fsmig:", err)
+			return 3
+		}
+	}
+	if maxTime > 0 {
+		if d := time.Now().Add(maxTime); deadline.IsZero() || d.Before(deadline) {
+			deadline = d
+		}
 	}
 	if idmapFile != "" {
 		m, err := engine.LoadIDMap(idmapFile)
@@ -279,10 +317,26 @@ func run(args []string) int {
 		log.Info("note: %s", n)
 	}
 	log.Info("start %s %q -> %q parallel=%d", cmd, opt.Src, opt.Dst, opt.Parallel)
+	opt.QoS = engine.NewQoS(engine.Rates{BW: opt.BWLimit, Ops: filesPerSec}, sched, func(msg string) {
+		fmt.Fprintln(os.Stderr, msg)
+		log.Info("%s", msg)
+	})
+	opt.QoS.Current() // announce the rates in force at start
+	if !deadline.IsZero() {
+		msg := "stop at " + deadline.Format("2006-01-02 15:04:05") + " (rerun to continue)"
+		fmt.Fprintln(os.Stderr, "note:", msg)
+		log.Info("%s", msg)
+	}
 
 	// SIGPIPE: the ssh session of "fsmig remote" went away. Stop like on
 	// Ctrl+C (in-flight temp files are removed) instead of dying mid-write.
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
+	base := context.Background()
+	if !deadline.IsZero() {
+		var cancelDL context.CancelFunc
+		base, cancelDL = context.WithDeadline(base, deadline)
+		defer cancelDL()
+	}
+	ctx, cancel := signal.NotifyContext(base, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
 	defer cancel()
 
 	st := engine.NewStats()
@@ -303,8 +357,12 @@ func run(args []string) int {
 	}
 	close(stop)
 
-	interrupted := ctx.Err() != nil
-	if interrupted {
+	timeUp := errors.Is(ctx.Err(), context.DeadlineExceeded)
+	interrupted := ctx.Err() != nil && !timeUp
+	switch {
+	case timeUp:
+		err = errors.New("time limit reached (-stop-at/-max-time); rerun the same command to continue")
+	case interrupted:
 		err = errors.New("interrupted")
 	}
 	sum := engine.BuildSummary(opt, st, log, scanRes, notes, start, err)
@@ -321,6 +379,8 @@ func run(args []string) int {
 		fmt.Println("plan   :", opt.PlanOut)
 	}
 	switch {
+	case timeUp:
+		return 5
 	case interrupted:
 		return 130
 	case err != nil:

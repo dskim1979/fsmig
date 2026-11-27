@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var Version = "1.0.0"
+var Version = "1.1.0"
 
 // Summary is the machine-readable result of a run.
 type Summary struct {

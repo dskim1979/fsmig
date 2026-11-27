@@ -41,7 +41,7 @@ type Options struct {
 	PlanOut  string     // scan: write a plan for PlanNodes nodes
 	PlanN    int
 	PlanD    int
-	Limiter  *Limiter
+	QoS      *QoS
 	targetCI bool // target file system is case-insensitive
 }
 

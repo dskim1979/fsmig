@@ -31,20 +31,28 @@ func NewVerifier(opt *Options, st *Stats, log *Logger, f *Filter) *Verifier {
 
 func (v *Verifier) Run(ctx context.Context) error {
 	w := &Walker{
-		Root: v.opt.Src, Parallel: v.opt.Parallel, Filter: v.filter, Stats: v.st, Part: v.opt.Part,
-		OnDir: v.onDir, OnEntry: v.onEntry,
-		OnError: func(rel string, err error) { v.st.Errors.Add(1); v.log.Error(rel, err) },
+		Root: v.opt.Src, Parallel: v.opt.Parallel, Filter: v.filter, Stats: v.st, Part: v.opt.Part, QoS: v.opt.QoS,
+		OnDir: v.checkDir, OnEntry: v.onEntry,
+		OnError:    v.fail,
+		TrackNames: !v.opt.NoExtra,
+	}
+	if !v.opt.NoExtra {
+		w.OnDirDone = v.checkExtras
 	}
 	return w.Run(ctx)
 }
 
-func (v *Verifier) dst(rel string) string { return filepath.Join(v.opt.Dst, rel) }
-
-func (v *Verifier) onDir(ctx context.Context, d *Entry, children []*Entry) ([]*Entry, error) {
-	return children, v.checkDir(d, children)
+func (v *Verifier) fail(rel string, err error) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return
+	}
+	v.st.Errors.Add(1)
+	v.log.Error(rel, err)
 }
 
-func (v *Verifier) checkDir(d *Entry, children []*Entry) error {
+func (v *Verifier) dst(rel string) string { return filepath.Join(v.opt.Dst, rel) }
+
+func (v *Verifier) checkDir(ctx context.Context, d *Entry) error {
 	dst := v.dst(d.Rel)
 	dfi, err := os.Lstat(dst)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -69,18 +77,25 @@ func (v *Verifier) checkDir(d *Entry, children []*Entry) error {
 	}
 	reasons = append(reasons, metaDiff(d, dst, dfi, v.opt)...)
 	v.result(d.Rel, reasons)
+	return nil
+}
 
-	if !v.opt.NoExtra {
-		des, err := os.ReadDir(dst)
-		if err != nil {
-			return err
-		}
-		names := make(map[string]struct{}, len(children))
-		for _, c := range children {
-			names[filepath.Base(c.Rel)] = struct{}{}
-		}
+// checkExtras reports target entries the source does not have; it reads
+// the target directory in batches, so huge directories are fine.
+func (v *Verifier) checkExtras(ctx context.Context, d *Entry, ds *DirState) {
+	if !v.opt.Part.OwnsShared(d.Rel) {
+		return
+	}
+	f, err := os.Open(v.dst(d.Rel))
+	if err != nil {
+		v.fail(d.Rel, err)
+		return
+	}
+	defer f.Close()
+	for {
+		des, rerr := f.ReadDir(readBatch)
 		for _, de := range des {
-			if _, ok := names[de.Name()]; ok {
+			if present, _ := ds.Has(de.Name()); present {
 				continue
 			}
 			rel := filepath.Join(d.Rel, de.Name())
@@ -88,13 +103,18 @@ func (v *Verifier) checkDir(d *Entry, children []*Entry) error {
 				continue
 			}
 			if _, err := os.Lstat(filepath.Join(d.Path, de.Name())); err == nil {
-				continue // present in source but unreadable there; already reported
+				continue // present in source (unreadable there, or not tracked)
 			}
 			v.st.Extra.Add(1)
 			v.log.Diff(rel, "extra", "only in target")
 		}
+		if rerr != nil || len(des) == 0 {
+			if rerr != nil && rerr != io.EOF {
+				v.fail(d.Rel, rerr)
+			}
+			return
+		}
 	}
-	return nil
 }
 
 func (v *Verifier) onEntry(ctx context.Context, e *Entry) {
@@ -106,8 +126,7 @@ func (v *Verifier) onEntry(ctx context.Context, e *Entry) {
 		return
 	}
 	if err != nil {
-		v.st.Errors.Add(1)
-		v.log.Error(e.Rel, err)
+		v.fail(e.Rel, err)
 		return
 	}
 	if k := kindOf(dfi); k != e.Kind {
@@ -133,8 +152,7 @@ func (v *Verifier) onEntry(ctx context.Context, e *Entry) {
 	if v.opt.Data && e.Kind == KindFile && dfi.Size() == e.Size {
 		same, err := v.compareData(ctx, e, dst)
 		if err != nil {
-			v.st.Errors.Add(1)
-			v.log.Error(e.Rel, fmt.Errorf("data compare: %w", err))
+			v.fail(e.Rel, fmt.Errorf("data compare: %w", err))
 			return
 		}
 		if !same {
@@ -177,7 +195,7 @@ func (v *Verifier) compareData(ctx context.Context, e *Entry, dst string) (bool,
 		}
 		na, ea := io.ReadFull(a, ba)
 		nb, eb := io.ReadFull(b, bb)
-		if err := v.opt.Limiter.Wait(ctx, na+nb); err != nil {
+		if err := v.opt.QoS.WaitBytes(ctx, na+nb); err != nil {
 			return false, err
 		}
 		v.st.transferred.Add(int64(na))

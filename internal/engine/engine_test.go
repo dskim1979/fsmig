@@ -212,6 +212,7 @@ func TestResumeIgnoresStaleTemp(t *testing.T) {
 	os.MkdirAll(e.dst, 0o755)
 	// simulate an interrupted run: partial temp file left behind
 	os.WriteFile(filepath.Join(e.dst, tmpPrefix+"abc-big"), []byte("partial"), 0o600)
+	os.Chtimes(filepath.Join(e.dst, tmpPrefix+"abc-big"), t0, t0) // left by an earlier run
 	e.run("copy", nil)
 	got, _ := os.ReadFile(filepath.Join(e.dst, "big"))
 	if !bytes.Equal(got, bytes.Repeat([]byte("z"), 1<<20)) {

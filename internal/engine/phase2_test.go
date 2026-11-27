@@ -15,7 +15,7 @@ func TestBandwidthLimit(t *testing.T) {
 	e := newEnv(t)
 	e.write("big", strings.Repeat("b", 3<<20), 0o644, t0)
 	start := time.Now()
-	e.run("copy", func(o *Options) { o.Limiter = NewLimiter(2 << 20) }) // 2 MiB/s
+	e.run("copy", func(o *Options) { o.QoS = NewQoS(Rates{BW: 2 << 20}, nil, nil) }) // 2 MiB/s
 	if el := time.Since(start); el < 1200*time.Millisecond {
 		t.Fatalf("3 MiB at 2 MiB/s finished in %v", el)
 	}

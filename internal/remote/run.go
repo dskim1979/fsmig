@@ -40,7 +40,10 @@ type Config struct {
 }
 
 // Exit codes beyond the ones fsmig itself uses.
-const ExitNodeFailure = 4
+const (
+	ExitNodeFailure = 4
+	ExitTimeLimit   = 5 // a node stopped at -stop-at/-max-time; rerun to continue
+)
 
 type node struct {
 	idx      int
@@ -65,6 +68,11 @@ type runner struct {
 	plan      *engine.Plan
 	idmapFile string // local path, if the command uses -idmap
 	args      []string
+
+	// Several plan nodes may be the same machine (one big host running
+	// more than one node). Their uploads go to the same files, so
+	// preparation is serialized per ssh target.
+	targetMu sync.Map // target -> *sync.Mutex
 }
 
 func Run(ctx context.Context, cfg *Config) int {
@@ -185,8 +193,13 @@ func (r *runner) init() error {
 	return nil
 }
 
-func (r *runner) remotePlan() string  { return r.cfg.RemoteDir + "/plan-" + r.runID + ".json" }
-func (r *runner) remoteIDMap() string { return r.cfg.RemoteDir + "/idmap-" + r.runID + ".txt" }
+// Per-node file names: nodes sharing a home directory never collide.
+func (r *runner) remotePlan(n *node) string {
+	return r.cfg.RemoteDir + "/plan-" + r.runID + "-n" + strconv.Itoa(n.idx) + ".json"
+}
+func (r *runner) remoteIDMap(n *node) string {
+	return r.cfg.RemoteDir + "/idmap-" + r.runID + "-n" + strconv.Itoa(n.idx) + ".txt"
+}
 func (r *runner) remoteReport(label string) string {
 	return r.cfg.RemoteDir + "/report-" + r.runID + "-" + label + ".json"
 }
@@ -194,6 +207,9 @@ func (r *runner) remoteReport(label string) string {
 // prepare detects the platform, makes sure the right fsmig version is there,
 // probes the paths and uploads plan/idmap files.
 func (r *runner) prepare(ctx context.Context, n *node) error {
+	m, _ := r.targetMu.LoadOrStore(n.host.Target, &sync.Mutex{})
+	m.(*sync.Mutex).Lock()
+	defer m.(*sync.Mutex).Unlock()
 	s := r.cfg.SSH
 	n.plat = Platform{OS: n.host.OS, Arch: n.host.Arch}
 	if n.plat.OS == "" || n.plat.Arch == "" {
@@ -262,12 +278,12 @@ func (r *runner) prepare(ctx context.Context, n *node) error {
 		return fmt.Errorf("target %s does not exist", n.dst)
 	}
 	if r.plan != nil {
-		if err := s.Put(ctx, n.host.Target, r.cfg.PlanFile, r.remotePlan()); err != nil {
+		if err := s.Put(ctx, n.host.Target, r.cfg.PlanFile, r.remotePlan(n)); err != nil {
 			return err
 		}
 	}
 	if r.idmapFile != "" {
-		if err := s.Put(ctx, n.host.Target, r.idmapFile, r.remoteIDMap()); err != nil {
+		if err := s.Put(ctx, n.host.Target, r.idmapFile, r.remoteIDMap(n)); err != nil {
 			return err
 		}
 	}
@@ -325,10 +341,10 @@ func (r *runner) commandLine(n *node, cmd string, withPlan bool, label string) s
 	a := []string{cmd}
 	a = append(a, r.args...)
 	if r.idmapFile != "" {
-		a = append(a, "-idmap", r.remoteIDMap())
+		a = append(a, "-idmap", r.remoteIDMap(n))
 	}
 	if withPlan {
-		a = append(a, "-plan", r.remotePlan(), "-node", strconv.Itoa(n.idx))
+		a = append(a, "-plan", r.remotePlan(n), "-node", strconv.Itoa(n.idx))
 	}
 	a = append(a, "-report", r.remoteReport(label), "-progress", r.cfg.Progress.String(), n.src, n.dst)
 	return n.exec + " " + n.plat.Join(a)
@@ -384,9 +400,9 @@ func (r *runner) runNode(ctx context.Context, n *node, cmd string, withPlan bool
 	}
 }
 
-// Exit 2 (verify differences) and 3 (usage) won't change on a retry.
+// Exit 2 (verify differences), 3 (usage) and 5 (time limit) won't change on a retry.
 func retryable(code int, err error) bool {
-	return err != nil || (code != 0 && code != 2 && code != 3)
+	return err != nil || (code != 0 && code != 2 && code != 3 && code != ExitTimeLimit)
 }
 
 func allFinished(nodes []*node) bool {
@@ -403,17 +419,25 @@ func exitCode(nodes []*node, final *node) int {
 	if final != nil {
 		all = append(append([]*node(nil), nodes...), final)
 	}
-	code := 0
+	code, timeUp := 0, false
 	for _, n := range all {
 		c := n.exit
 		if n.runErr != nil || c == sshFailure || c < 0 || c == 130 || c == 3 {
 			return ExitNodeFailure
 		}
-		if c == 1 {
+		switch c {
+		case ExitTimeLimit:
+			timeUp = true
+		case 1:
 			code = 1
-		} else if c == 2 && code == 0 {
-			code = 2
+		case 2:
+			if code == 0 {
+				code = 2
+			}
 		}
+	}
+	if timeUp {
+		return ExitTimeLimit
 	}
 	return code
 }

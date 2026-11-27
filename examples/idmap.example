@@ -1,0 +1,19 @@
+# fsmig -idmap 예시. 한 줄에 규칙 하나, '#' 뒤는 주석입니다.
+# copy / sync / verify 에 같은 파일을 주면, verify 도 변환된 값을 기준으로 비교합니다.
+
+# --- Unix (NFS) : 소유자와 POSIX ACL 항목 안의 uid/gid 를 함께 변환 ---
+uid   1001  2001
+uid   1002  2002
+gid   100   500
+user  oldadmin  newadmin      # 이름은 이 서버에서 조회됩니다
+group staff     users
+uid   *     65534             # 규칙이 없는 uid 는 nobody 로 (생략하면 그대로 유지)
+
+# --- Windows (SMB) : 소유자, 그룹, 모든 ACE 의 SID 변환 (도메인 이전) ---
+sid     S-1-5-21-1111111111-2222222222-3333333333-1105  S-1-5-21-4444444444-5555555555-6666666666-2201
+account "OLDCORP\Domain Users"  "NEWCORP\Domain Users"   # 이름은 도메인에서 SID 로 조회
+account OLDCORP\alice           NEWCORP\alice
+
+# 대상 환경에서 확인할 수 없는(삭제된 계정 등) 소유자/그룹 SID 는 아래 계정으로 바꿉니다
+fallback-owner NEWCORP\svc-migration
+fallback-group "NEWCORP\Domain Users"

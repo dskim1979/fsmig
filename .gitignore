@@ -1,0 +1,6 @@
+/fsmig
+/fsmig.exe
+/dist/
+/release/
+fsmig-run-*/
+*.log

@@ -1,0 +1,14 @@
+# fsmig remote -hosts 예시. 한 줄이 plan 의 노드 하나이며, 줄 순서가 노드 번호(0, 1, 2 ...)입니다.
+# 첫 칸은 ssh 접속 대상입니다. ~/.ssh/config 의 Host 별칭도 쓸 수 있습니다.
+# 선택 항목:
+#   src= dst=   이 서버에서의 경로가 명령줄에 준 경로와 다를 때 (마운트 위치가 다른 경우)
+#   os= arch=   자동 감지를 건너뛸 때 (linux|windows|aix|solaris|darwin|freebsd / amd64|arm64|ppc64|ppc64le|s390x)
+#   bin=        fsmig 가 이미 설치돼 있을 때 그 경로 (업로드하지 않음, 버전은 확인함)
+
+migrator@nfs-mover-01
+migrator@nfs-mover-02                   src=/mnt/oldnas/vol1 dst=/mnt/newnas/vol1
+migrator@nfs-mover-03
+root@aix-mover                          bin=/usr/local/bin/fsmig
+
+# Windows 노드 (OpenSSH Server, 기본 셸 cmd.exe). 관리자 또는 Backup Operators 계정을 권장합니다.
+# CORP\migsvc@win-mover-01              src=\\oldfs\dept dst=\\newfs\dept

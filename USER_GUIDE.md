@@ -1,0 +1,343 @@
+# fsmig 사용 설명서 (v1.0.0)
+
+fsmig는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
+Linux, AIX, Solaris, FreeBSD, macOS, Windows에서 같은 명령어로 동작하며, 실행 파일 하나만 있으면 됩니다.
+
+---
+
+## 1. 준비 (설치 필요 없음)
+
+fsmig는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리나 런타임이 필요 없으므로, 해당 OS용 파일 하나를 서버에 복사해서 바로 실행합니다.
+
+### 배포 폴더 구성
+
+```
+fsmig-1.0.0/
+├── fsmig-1.0.0-linux-amd64          Linux x86_64
+├── fsmig-1.0.0-linux-arm64          Linux ARM64
+├── fsmig-1.0.0-linux-ppc64le        Linux POWER
+├── fsmig-1.0.0-linux-s390x          Linux on IBM Z
+├── fsmig-1.0.0-aix-ppc64            AIX
+├── fsmig-1.0.0-solaris-amd64        Solaris x86
+├── fsmig-1.0.0-illumos-amd64        illumos (OmniOS 등)
+├── fsmig-1.0.0-freebsd-amd64        FreeBSD
+├── fsmig-1.0.0-darwin-amd64         macOS Intel
+├── fsmig-1.0.0-darwin-arm64         macOS Apple Silicon
+├── fsmig-1.0.0-windows-amd64.exe    Windows x64
+├── fsmig-1.0.0-windows-arm64.exe    Windows ARM64
+├── SHA256SUMS                       무결성 확인용
+├── USER_GUIDE.md                    이 문서
+├── README.md
+└── examples/                        hosts, idmap 예시
+```
+
+어떤 파일인지 모르겠다면 Unix에서 `uname -sm`을 실행해 보세요.
+`Linux x86_64`이면 linux-amd64, `Linux aarch64`이면 linux-arm64, `AIX`이면 aix-ppc64, `SunOS i86pc`이면 solaris-amd64입니다.
+
+### Unix에서 실행
+
+```sh
+cp fsmig-1.0.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
+chmod +x /tmp/fsmig
+/tmp/fsmig version
+```
+
+이름을 바꾸지 않고 `./fsmig-1.0.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
+이 문서의 예시는 편의상 `fsmig`라고 적었습니다.
+
+### Windows에서 실행
+
+`fsmig-1.0.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
+그다음 **관리자 권한 명령 프롬프트**에서 실행합니다.
+
+```bat
+C:	oolssmig.exe version
+```
+
+### 여러 서버를 원격으로 실행할 때 (`fsmig remote`)
+
+컨트롤러 서버에 **배포 폴더를 통째로 복사**하고, 그 폴더 안의 실행 파일로 `remote`를 실행합니다.
+
+```sh
+cd fsmig-1.0.0
+./fsmig-1.0.0-linux-amd64 remote -hosts hosts.txt ...
+```
+
+`remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.fsmig/`에 자동으로 복사한 뒤 실행합니다.
+원격 서버에도 미리 설치할 것이 없습니다.
+
+### 무결성 확인 (선택)
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+---
+
+## 2. 기본 마이그레이션 절차
+
+예시: 기존 NAS `/mnt/old/vol1` → 새 NAS `/mnt/new/vol1` (두 볼륨 모두 이 서버에 NFS로 마운트된 상태)
+
+### 1단계: 사전 조사
+
+```sh
+fsmig scan -report scan.html /mnt/old/vol1
+```
+
+- 전체 용량과 파일 수, 크기별·수정 시각별 분포, 큰 파일과 큰 디렉터리를 보여 줍니다.
+- Windows/SMB로 옮길 때 문제가 될 이름(대소문자만 다른 이름, CON·AUX 같은 예약어, `: ? *` 같은 금지 문자)도 찾아냅니다.
+- `scan.html`을 브라우저로 열면 보고서를 볼 수 있습니다. 이 단계는 데이터를 전혀 바꾸지 않습니다.
+
+### 2단계: 베이스라인 복사
+
+```sh
+fsmig copy -acl -log copy.log -report copy.html /mnt/old/vol1 /mnt/new/vol1
+```
+
+- 전체 데이터를 병렬로 복사합니다. 권한, 시각, 심볼릭 링크, 하드링크, sparse 파일을 그대로 보존합니다.
+- `-acl`을 주면 ACL과 확장 속성도 복사합니다.
+- **중간에 끊겨도 같은 명령을 다시 실행하면 이어서 진행합니다.** 이미 끝난 파일은 건너뜁니다.
+- 소유자(uid/gid)를 보존하려면 root로 실행해야 합니다.
+
+### 3단계: 증분 동기화 (컷오버 전까지 반복)
+
+```sh
+fsmig sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
+```
+
+- 바뀐 파일만 복사합니다. 권한만 바뀐 파일은 데이터를 다시 복사하지 않고 메타데이터만 갱신합니다.
+- `-delete`를 주면 원본에서 지워진 항목을 대상에서도 지웁니다.
+- 업무 시간에 돌릴 때는 `-bwlimit 200M`으로 대역폭을 제한하세요.
+- 무엇이 바뀔지 먼저 보고 싶으면 `-dry-run`을 붙입니다.
+
+### 4단계: 컷오버
+
+1. 기존 NAS의 쓰기를 막습니다(공유를 읽기 전용으로 바꾸거나 서비스를 중지).
+2. 마지막 sync를 실행합니다(변경분만 처리하므로 짧게 끝납니다).
+3. 아래 5단계의 검증을 실행합니다.
+4. 클라이언트의 마운트나 DNS를 새 NAS로 전환합니다.
+
+### 5단계: 검증
+
+```sh
+fsmig verify -data -acl -report verify.html /mnt/old/vol1 /mnt/new/vol1
+echo $?      # 0 이면 완전히 일치
+```
+
+- `-data`를 주면 파일 내용을 **바이트 단위**로 비교합니다. 빼면 크기·시각·권한만 비교하므로 빠릅니다.
+- 대상에만 있는 파일, 빠진 파일, 내용이나 권한이 다른 파일을 보고서에 표시합니다.
+- 다른 도구로 복사한 데이터도 검증할 수 있습니다.
+
+---
+
+## 3. Windows (SMB) 마이그레이션
+
+Windows 서버에서 **관리자** 또는 **Backup Operators** 계정으로 실행합니다.
+fsmig가 Backup·Restore 권한을 자동으로 켜므로, ACL 때문에 읽을 수 없는 파일도 복사하고 소유자도 보존합니다.
+
+```bat
+fsmig scan -report scan.html \\oldfs\dept
+fsmig copy -acl -ads -log copy.log \\oldfs\dept \\newfs\dept
+fsmig sync -acl -ads -delete \\oldfs\dept \\newfs\dept
+fsmig verify -data -acl -ads -report verify.html \\oldfs\dept \\newfs\dept
+```
+
+- `-acl`: 보안 설명자(소유자, 그룹, DACL, SACL)를 원본 그대로 복사합니다.
+- `-ads`: NTFS 대체 데이터 스트림을 복사합니다.
+- 생성·수정·접근 시각과 파일 속성(읽기 전용, 숨김, 시스템, 보관)은 항상 보존합니다.
+- 실행을 시작하면 어떤 권한이 켜졌는지 `note: privileges: SeBackup=true ...`로 알려 줍니다. `false`가 있으면 계정 권한을 확인하세요.
+
+### 도메인이 바뀌는 경우 (SID 매핑)
+
+기존 도메인 계정을 새 도메인 계정으로 바꿔서 ACL을 복사합니다.
+
+```bat
+fsmig copy -acl -idmap sidmap.txt \\oldfs\dept \\newfs\dept
+```
+
+`sidmap.txt` 예시:
+
+```
+account OLDCORP\alice            NEWCORP\alice
+account "OLDCORP\Domain Users"   "NEWCORP\Domain Users"
+sid     S-1-5-21-111-222-333-1105  S-1-5-21-444-555-666-2201
+fallback-owner NEWCORP\svc-migration     # 확인할 수 없는(삭제된) 소유자를 대신할 계정
+```
+
+verify에도 같은 `-idmap`을 주면 변환된 값을 기준으로 비교합니다.
+
+---
+
+## 4. Unix 계정 번호가 바뀌는 경우 (UID/GID 매핑)
+
+```sh
+sudo fsmig copy -acl -idmap uidmap.txt /mnt/old /mnt/new
+```
+
+```
+uid   1001  2001
+gid   100   500
+user  oldadmin  newadmin
+uid   *     65534        # 규칙이 없는 uid 는 모두 nobody 로
+```
+
+파일 소유자뿐 아니라 **POSIX ACL 항목 안의 uid/gid까지** 함께 바꿉니다.
+전체 예시는 `examples/idmap.example`에 있습니다.
+
+---
+
+## 5. 여러 서버로 나눠서 빠르게 이전하기
+
+데이터가 많을 때는 여러 서버(마이그레이션 호스트)가 작업을 나눠서 동시에 복사합니다.
+조건은 모든 서버가 원본과 대상을 **같은 경로로 마운트**하고 있는 것입니다. 경로가 다르면 호스트 파일에서 서버별로 지정할 수 있습니다.
+
+### 준비
+
+1. **SSH 키로 접속되게 합니다.** 컨트롤러에서 `ssh migrator@host01 true`가 비밀번호를 묻지 않고 성공해야 합니다.
+2. **호스트 파일을 만듭니다.** 한 줄이 한 서버이며, 줄 순서가 노드 번호입니다.
+
+```
+# hosts.txt
+migrator@mover01
+migrator@mover02
+migrator@mover03      src=/mnt/oldnas/vol1 dst=/mnt/newnas/vol1
+```
+
+### 실행
+
+```sh
+# 1. 작업 계획: 원본 아래 2단계 깊이의 디렉터리를 3대에 용량 기준으로 균등 배분
+fsmig scan -plan-nodes 3 -plan-depth 2 -plan plan.json /mnt/old/vol1
+
+# 2. 사전 점검 (복사하지 않음): OS 감지, 바이너리 자동 배포, 경로와 권한 확인
+fsmig remote -hosts hosts.txt -plan plan.json -check copy -acl /mnt/old/vol1 /mnt/new/vol1
+
+# 3. 분산 복사: 동시 실행 → 실패한 노드 재시도 → 마지막 sync → 리포트 통합
+fsmig remote -hosts hosts.txt -plan plan.json -report copy.html copy -acl /mnt/old/vol1 /mnt/new/vol1
+
+# 4. 이후 증분 동기화와 검증도 같은 방식
+fsmig remote -hosts hosts.txt -plan plan.json sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
+fsmig remote -hosts hosts.txt -plan plan.json -report verify.html verify -data /mnt/old/vol1 /mnt/new/vol1
+```
+
+- **remote 옵션의 위치:** `-hosts`, `-plan`, `-report` 같은 remote 옵션은 copy/sync/verify **앞에**, 복사 옵션은 **뒤에** 둡니다.
+- **진행 상황:** 화면에 `[n0]`, `[n1]` 같은 노드 표시와 함께 실시간으로 나옵니다. 노드별 로그와 리포트는 `fsmig-run-<시각>/` 디렉터리에 저장됩니다.
+- **실패와 중단:** 실패한 노드는 자동으로 두 번까지 다시 실행합니다(`-retries`). Ctrl+C를 누르면 원격 작업도 15초 안에 정리되고, 같은 명령을 다시 실행하면 이어서 진행합니다.
+- **SSH 포트와 키:** `-ssh-opt "-o Port=2222" -ssh-opt "-i ~/.ssh/mig_key"`처럼 지정합니다.
+- **Windows 노드:** OpenSSH Server가 설치돼 있어야 하고, 기본 셸이 cmd.exe(Windows 기본값)여야 합니다.
+
+ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `fsmig copy -plan plan.json -node 0 ...`(서버마다 0, 1, 2)을 실행한 뒤, 한 서버에서 `fsmig sync`를 한 번 실행하면 됩니다.
+
+---
+
+## 6. 옵션 요약
+
+### 공통
+
+| 옵션 | 설명 |
+|---|---|
+| `-parallel N` | 동시 작업 수 (기본: CPU 수 × 2, 8~64) |
+| `-exclude 패턴` | 제외할 항목. 반복해서 지정할 수 있습니다. `"*.tmp"`(이름), `"logs/2020/*"`(경로), `"cache/"`(디렉터리만) |
+| `-log 파일` | 파일 단위 상세 로그 |
+| `-report 파일` | 결과 보고서. `.html` 또는 `.json` |
+| `-progress 10s` | 진행 표시 간격. `0`이면 끕니다 |
+| `-v` | 모든 작업과 차이점을 화면에 출력 |
+
+### copy / sync
+
+| 옵션 | 설명 |
+|---|---|
+| `-acl` | ACL 복사. Unix는 xattr 전체(POSIX·NFSv4 ACL 포함), Windows는 보안 설명자 |
+| `-ads` | NTFS 대체 데이터 스트림 (Windows) |
+| `-idmap 파일` | uid/gid, SID 변환 |
+| `-bwlimit 200M` | 초당 전송량 상한 |
+| `-noperm` | 권한·소유자·속성을 적용하지 않음 (NFS→SMB처럼 프로토콜이 다를 때) |
+| `-noowner` | root로 실행해도 uid/gid는 보존하지 않음 |
+| `-preserve-atime` | 원본을 읽은 뒤 원본의 접근 시각을 되돌림 |
+| `-mtime-window 2s` | 시각 오차를 허용 (FAT 계열이나 일부 SMB) |
+| `-dry-run` | 바꿀 내용만 보여 주고 실제로는 바꾸지 않음 |
+| `-delete` | (sync 전용) 원본에서 지워진 항목을 대상에서도 삭제 |
+| `-nodata` | (sync 전용) 데이터는 복사하지 않고 권한·ACL만 맞춤 |
+
+### verify
+
+| 옵션 | 설명 |
+|---|---|
+| `-data` | 바이트 단위 내용 비교 |
+| `-acl`, `-ads`, `-idmap`, `-noperm`, `-noowner`, `-mtime-window` | copy와 같은 기준으로 비교 |
+| `-noextra` | 대상에만 있는 항목은 보고하지 않음 |
+
+### scan
+
+| 옵션 | 설명 |
+|---|---|
+| `-index 파일.jsonl.gz` | 모든 항목의 목록(카탈로그) 저장 |
+| `-top N` | 상위 목록 개수 |
+| `-plan-nodes N`, `-plan-depth D`, `-plan 파일` | 분산 작업 계획 생성 |
+
+### remote
+
+| 옵션 | 설명 |
+|---|---|
+| `-hosts 파일` | 호스트 파일, 또는 `a@x,b@y`처럼 쉼표로 구분한 목록 |
+| `-plan 파일` | 작업 계획 (호스트가 2대 이상이면 필수) |
+| `-check` | 점검만 하고 종료 |
+| `-retries 2`, `-retry-wait 15s` | 재시도 횟수와 간격 |
+| `-no-final-sync` | 마지막 sync 생략 |
+| `-out 디렉터리` | 노드별 로그와 리포트 저장 위치 |
+| `-remote-dir 디렉터리` | 원격 작업 디렉터리 (기본 `~/.fsmig`) |
+| `-bin-dir 디렉터리` | 다른 플랫폼용 바이너리 위치 |
+| `-ssh`, `-scp`, `-ssh-opt` | ssh 클라이언트와 옵션 |
+
+### 기타 명령
+
+```sh
+fsmig probe /mnt/src /mnt/dst      # 이 서버에서 경로 접근과 권한 점검
+fsmig version
+fsmig help
+```
+
+---
+
+## 7. 종료 코드 (스크립트·스케줄러용)
+
+| 코드 | 의미 |
+|---|---|
+| 0 | 정상 (verify는 완전히 일치) |
+| 1 | 일부 파일에서 오류 발생. 로그를 확인한 뒤 다시 실행 |
+| 2 | verify에서 차이 발견 |
+| 3 | 사용법 오류 |
+| 4 | 원격 노드 실패 (접속 불가, 점검 실패) |
+| 130 | 사용자가 중단 |
+
+컷오버 스크립트 예시:
+
+```sh
+fsmig sync -acl -delete "$SRC" "$DST" || exit 1
+fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
+```
+
+---
+
+## 8. 문제 해결
+
+| 증상 | 조치 |
+|---|---|
+| `not running as root: file ownership is not preserved` | 소유자를 보존하려면 `sudo`로 실행합니다 |
+| `SeBackupPrivilege not held` (Windows) | 관리자 권한 명령 프롬프트에서 실행하거나 Backup Operators 그룹에 추가합니다 |
+| `skipped: name differs only by case` | 대상(SMB)이 대소문자를 구분하지 않습니다. 원본에서 이름을 바꾼 뒤 sync합니다. `scan`으로 미리 찾을 수 있습니다 |
+| sync할 때마다 `meta(mode)`가 반복됨 | NFS→SMB처럼 프로토콜이 다르면 `-noperm`을 사용합니다 |
+| 매번 mtime이 다르다고 나옴 | 대상의 시각 정밀도가 낮습니다. `-mtime-window 2s`를 사용합니다 |
+| 대상에 `.fsmig-tmp-*` 파일이 남음 | 강제 종료(kill -9)된 흔적입니다. `sync -delete`가 정리합니다 |
+| remote에서 `version mismatch` | 컨트롤러와 같은 버전의 바이너리를 `-bin-dir`로 지정합니다 |
+| remote에서 `Permission denied (publickey)` | `ssh 호스트 true`가 비밀번호 없이 되도록 키를 등록합니다 |
+
+---
+
+## 9. 현재 버전의 제약
+
+- **AIX와 Solaris의 ACL:** 아직 복사하지 않습니다. 권한, 소유자, 시각은 보존합니다.
+- **NFS↔SMB 교차 이전:** POSIX 권한을 NTFS ACL로 자동 변환하지 않습니다. `-noperm`으로 데이터만 옮기고 대상의 상속 ACL을 쓰세요.
+- **Windows의 하드링크·sparse 파일:** 보존하지 않습니다. 정션(junction)은 경고를 남기고 건너뜁니다.
+- **remote의 Windows 노드:** 기본 셸이 cmd.exe인 경우만 지원합니다.
+- **실기 검증 범위:** Linux에서는 실제 데이터와 실제 SSH로 검증했습니다. Windows, AIX, Solaris 실기 검증은 아직입니다. 운영 데이터에 쓰기 전에 시험 볼륨으로 먼저 확인하세요.

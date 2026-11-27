@@ -1,0 +1,441 @@
+// fsmig — cross-platform file system migration tool (scan / copy / sync / verify).
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"runtime"
+	"strings"
+	"syscall"
+	"time"
+
+	"fsmig/internal/engine"
+	"fsmig/internal/remote"
+)
+
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
+
+const usageText = `fsmig %s — file system migration tool (Unix / Windows)
+
+usage:
+  fsmig scan   [options] SOURCE
+  fsmig copy   [options] SOURCE TARGET     baseline copy (restartable)
+  fsmig sync   [options] SOURCE TARGET     incremental update after copy
+  fsmig verify [options] SOURCE TARGET     compare target with source
+  fsmig remote [remote options] copy|sync|verify [options] SOURCE TARGET
+  fsmig probe  [-json] [-acl] SOURCE [TARGET]   check paths and privileges on this host
+  fsmig version
+
+SOURCE/TARGET are directories: local paths, NFS mounts (/mnt/src),
+or SMB shares (\\server\share\dir on Windows).
+
+common options:
+  -parallel N         concurrent workers (default %d)
+  -exclude GLOB       skip matching entries, repeatable ("*.tmp", "logs/2020/*", "cache/")
+  -log FILE           write per-file log
+  -report FILE        write report (.json or .html)
+  -progress DUR       progress interval, 0 = off (default 10s)
+  -v                  print every action / difference
+
+copy, sync:
+  -acl                copy ACLs: Unix xattrs incl. POSIX/NFSv4 ACLs; Windows owner/DACL/SACL
+  -ads                copy NTFS alternate data streams (Windows)
+  -noperm             don't preserve mode/ownership/attributes (cross-protocol targets)
+  -noowner            don't preserve uid/gid even when running as root
+  -preserve-atime     restore source access times after reading
+  -mtime-window DUR   treat mtimes within DUR as equal (e.g. 2s for FAT/some SMB)
+  -dry-run            show what would change, change nothing
+  -bwlimit RATE       limit throughput per process, e.g. 200M (bytes/s)
+  -idmap FILE         translate owners: uid/gid (incl. POSIX ACL entries) and Windows
+                      SIDs (owner, group, every ACE), with fallback owner/group
+  -plan FILE -node K  distributed run: handle only node K's share (see scan -plan-nodes)
+sync only:
+  -delete             remove target entries that no longer exist in source
+  -nodata             reconcile metadata/ACLs only, never copy file contents
+
+verify:
+  -data               compare file contents byte-by-byte (default: metadata only)
+  -acl, -ads, -noperm, -noowner, -mtime-window, -preserve-atime   as above
+  -noextra            don't report entries that exist only in target
+  -bwlimit, -idmap, -plan/-node                                   as above
+
+scan:
+  -index FILE         write a gzipped JSON-lines catalog of every entry
+  -top N              size of top lists (default 20)
+  -plan-nodes N       build a distributed plan balancing subtrees over N hosts
+  -plan-depth D       split at this depth below SOURCE (default 1)
+  -plan FILE          where to write the plan (default plan.json)
+  scan also reports names that break on Windows/SMB (case-only collisions,
+  reserved names, invalid characters).
+
+remote (run on many hosts over ssh; uses your ssh config, keys and known_hosts):
+  -hosts FILE|LIST    hosts file (one ssh target per plan node, optional src= dst= os= arch= bin=)
+                      or a comma-separated list: user@a,user@b
+  -plan FILE          plan from 'fsmig scan -plan-nodes N' (required for more than one host)
+  -check              only detect, deploy and check every host, then stop
+  -retries N          rerun a failed node N times; copies resume (default 2)
+  -retry-wait DUR     pause between attempts (default 15s)
+  -no-final-sync      skip the final single-host sync after a distributed copy/sync
+  -bin-dir DIR        where fsmig-VERSION-OS-ARCH binaries are (default: this binary for the
+                      same platform, else next to it or ./dist)
+  -out DIR            node logs and reports (default fsmig-run-TIMESTAMP)
+  -report FILE        merged report (.json or .html)
+  -progress DUR       remote progress interval (default 15s)
+  -remote-dir DIR     working dir on hosts for binary, plan, reports (default ~/.fsmig)
+  -ssh CMD, -scp CMD  client programs (default ssh, scp)
+  -ssh-opt "OPTS"     extra options for ssh and scp, repeatable ("-o Port=2222", "-i key")
+
+exit status: 0 ok, 1 errors, 2 differences found (verify), 3 usage, 130 interrupted
+`
+
+func defaultParallel() int {
+	n := runtime.NumCPU() * 2
+	if n < 8 {
+		n = 8
+	}
+	if n > 64 {
+		n = 64
+	}
+	return n
+}
+
+func usage() { fmt.Fprintf(os.Stderr, usageText, engine.Version, defaultParallel()) }
+
+func main() { os.Exit(run(os.Args[1:])) }
+
+func run(args []string) int {
+	if len(args) == 0 {
+		usage()
+		return 3
+	}
+	cmd := args[0]
+	switch cmd {
+	case "version", "-version", "--version":
+		line := fmt.Sprintf("fsmig %s %s/%s", engine.Version, runtime.GOOS, runtime.GOARCH)
+		if len(args) > 1 && strings.TrimLeft(args[1], "-") == "hash" {
+			exe, err := os.Executable()
+			h, herr := engine.FileSHA256(exe)
+			if err != nil || herr != nil {
+				fmt.Fprintln(os.Stderr, "fsmig: cannot hash own binary:", err, herr)
+				return 1
+			}
+			line += " sha256:" + h
+		}
+		fmt.Println(line)
+		return 0
+	case "help", "-h", "-help", "--help":
+		usage()
+		return 0
+	case "remote":
+		return runRemote(args[1:])
+	case "probe":
+		return runProbe(args[1:])
+	case "scan", "copy", "sync", "verify":
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
+		usage()
+		return 3
+	}
+
+	opt := &engine.Options{Command: cmd}
+	var excludes multiFlag
+	var noOwner bool
+	var bw, idmapFile, planFile string
+	node := -1
+	fl := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fl.Usage = usage
+	fl.IntVar(&opt.Parallel, "parallel", defaultParallel(), "")
+	fl.Var(&excludes, "exclude", "")
+	fl.StringVar(&opt.LogFile, "log", "", "")
+	fl.StringVar(&opt.Report, "report", "", "")
+	fl.DurationVar(&opt.Progress, "progress", 10*time.Second, "")
+	fl.BoolVar(&opt.Verbose, "v", false, "")
+	if cmd != "scan" {
+		fl.BoolVar(&opt.ACL, "acl", false, "")
+		fl.BoolVar(&opt.ADS, "ads", false, "")
+		fl.BoolVar(&opt.NoPerm, "noperm", false, "")
+		fl.BoolVar(&noOwner, "noowner", false, "")
+		fl.BoolVar(&opt.Atime, "preserve-atime", false, "")
+		fl.DurationVar(&opt.Window, "mtime-window", 0, "")
+		fl.StringVar(&bw, "bwlimit", "", "")
+		fl.StringVar(&idmapFile, "idmap", "", "")
+		fl.StringVar(&planFile, "plan", "", "")
+		fl.IntVar(&node, "node", -1, "")
+	}
+	switch cmd {
+	case "copy", "sync":
+		fl.BoolVar(&opt.DryRun, "dry-run", false, "")
+		if cmd == "sync" {
+			fl.BoolVar(&opt.Delete, "delete", false, "")
+			fl.BoolVar(&opt.NoData, "nodata", false, "")
+		}
+	case "verify":
+		fl.BoolVar(&opt.Data, "data", false, "")
+		fl.BoolVar(&opt.NoExtra, "noextra", false, "")
+	case "scan":
+		fl.StringVar(&opt.Index, "index", "", "")
+		fl.IntVar(&opt.TopN, "top", 20, "")
+		fl.IntVar(&opt.PlanN, "plan-nodes", 0, "")
+		fl.IntVar(&opt.PlanD, "plan-depth", 1, "")
+		fl.StringVar(&opt.PlanOut, "plan", "plan.json", "")
+	}
+
+	pos, err := parseInterleaved(fl, args[1:])
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 3
+	}
+	opt.Excludes = excludes
+	needDst := cmd != "scan"
+	want := 2
+	if !needDst {
+		want = 1
+	}
+	if len(pos) != want {
+		fmt.Fprintf(os.Stderr, "%s: expected %d path argument(s), got %d\n\n", cmd, want, len(pos))
+		usage()
+		return 3
+	}
+	opt.Src = pos[0]
+	if needDst {
+		opt.Dst = pos[1]
+	}
+	if err := opt.Validate(needDst); err != nil {
+		fmt.Fprintln(os.Stderr, "fsmig:", err)
+		return 3
+	}
+	// Ownership: preserving needs privilege; comparing does not.
+	if cmd == "verify" {
+		opt.Owner = !noOwner
+	} else {
+		opt.Owner = !noOwner && engine.IsPrivileged()
+	}
+
+	if bw != "" {
+		n, err := engine.ParseBytes(bw)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fsmig: -bwlimit:", err)
+			return 3
+		}
+		opt.BWLimit = n
+		opt.Limiter = engine.NewLimiter(n)
+	}
+	if idmapFile != "" {
+		m, err := engine.LoadIDMap(idmapFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fsmig: -idmap:", err)
+			return 3
+		}
+		opt.IDMap = m
+	}
+	if planFile != "" || node >= 0 {
+		if planFile == "" || node < 0 {
+			fmt.Fprintln(os.Stderr, "fsmig: -plan and -node must be given together")
+			return 3
+		}
+		p, err := engine.LoadPlan(planFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fsmig:", err)
+			return 3
+		}
+		if opt.Part, err = engine.NewPartition(p, node); err != nil {
+			fmt.Fprintln(os.Stderr, "fsmig:", err)
+			return 3
+		}
+	}
+	if cmd == "scan" && opt.PlanN < 0 || opt.PlanD < 1 && opt.PlanN > 0 {
+		fmt.Fprintln(os.Stderr, "fsmig: -plan-nodes must be >= 1 and -plan-depth >= 1")
+		return 3
+	}
+
+	filter, err := engine.NewFilter(opt.Excludes)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fsmig: bad -exclude pattern:", err)
+		return 3
+	}
+	log, err := engine.NewLogger(opt.LogFile, opt.Verbose)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fsmig:", err)
+		return 3
+	}
+	defer log.Close()
+
+	notes := engine.Preflight(opt)
+	if opt.Part != nil && cmd != "verify" {
+		notes = append(notes, "distributed run: when all nodes are done, run one final 'fsmig sync' without -plan to settle shared directory times")
+	}
+	for _, n := range notes {
+		fmt.Fprintln(os.Stderr, "note:", n)
+		log.Info("note: %s", n)
+	}
+	log.Info("start %s %q -> %q parallel=%d", cmd, opt.Src, opt.Dst, opt.Parallel)
+
+	// SIGPIPE: the ssh session of "fsmig remote" went away. Stop like on
+	// Ctrl+C (in-flight temp files are removed) instead of dying mid-write.
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
+	defer cancel()
+
+	st := engine.NewStats()
+	stop := make(chan struct{})
+	go engine.Progress(cmd, st, opt.Progress, stop)
+	start := time.Now()
+
+	var scanRes *engine.ScanResult
+	switch cmd {
+	case "scan":
+		s := engine.NewScanner(opt, st, log, filter)
+		err = s.Run(ctx)
+		scanRes = s.Result
+	case "copy", "sync":
+		err = engine.NewCopier(opt, st, log, filter).Run(ctx)
+	case "verify":
+		err = engine.NewVerifier(opt, st, log, filter).Run(ctx)
+	}
+	close(stop)
+
+	interrupted := ctx.Err() != nil
+	if interrupted {
+		err = errors.New("interrupted")
+	}
+	sum := engine.BuildSummary(opt, st, log, scanRes, notes, start, err)
+	sum.Print(os.Stdout)
+	log.Info("end %s: %s", cmd, sum.Status)
+	if opt.Report != "" {
+		if rerr := sum.WriteReport(opt.Report); rerr != nil {
+			fmt.Fprintln(os.Stderr, "fsmig: report:", rerr)
+		} else {
+			fmt.Println("report :", opt.Report)
+		}
+	}
+	if cmd == "scan" && opt.PlanN > 0 && err == nil {
+		fmt.Println("plan   :", opt.PlanOut)
+	}
+	switch {
+	case interrupted:
+		return 130
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "fsmig:", err)
+		return 1
+	case sum.Counters["errors"] > 0:
+		return 1
+	case cmd == "verify" && sum.Status != "ok":
+		return 2
+	}
+	return 0
+}
+
+// parseInterleaved allows options before and after positional arguments.
+func parseInterleaved(fl *flag.FlagSet, args []string) ([]string, error) {
+	var pos []string
+	for {
+		if err := fl.Parse(args); err != nil {
+			return nil, err
+		}
+		rest := fl.Args()
+		if len(rest) == 0 {
+			return pos, nil
+		}
+		if rest[0] == "--" {
+			return append(pos, rest[1:]...), nil
+		}
+		pos = append(pos, rest[0])
+		args = rest[1:]
+	}
+}
+
+func runProbe(args []string) int {
+	fl := flag.NewFlagSet("probe", flag.ContinueOnError)
+	asJSON := fl.Bool("json", false, "")
+	acl := fl.Bool("acl", false, "")
+	pos, err := parseInterleaved(fl, args)
+	if err != nil || len(pos) < 1 || len(pos) > 2 {
+		fmt.Fprintln(os.Stderr, "usage: fsmig probe [-json] [-acl] SOURCE [TARGET]")
+		return 3
+	}
+	dst := ""
+	if len(pos) == 2 {
+		dst = pos[1]
+	}
+	r := engine.Probe(pos[0], dst, *acl)
+	if *asJSON {
+		json.NewEncoder(os.Stdout).Encode(r)
+	} else {
+		fmt.Printf("fsmig %s on %s (%s/%s), privileged: %v\n", r.Version, r.Host, r.OS, r.Arch, r.Privileged)
+		for _, c := range []engine.PathCheck{r.Src, r.Dst} {
+			if c.Path != "" {
+				fmt.Printf("  %-40s ok=%v exists=%v writable=%v %s\n", c.Path, c.OK, c.Exists, c.Writable, c.Error)
+			}
+		}
+		for _, n := range r.Notes {
+			fmt.Println("  note:", n)
+		}
+	}
+	if !r.Src.OK || (dst != "" && !r.Dst.OK) {
+		return 1
+	}
+	return 0
+}
+
+func runRemote(args []string) int {
+	cfg := &remote.Config{SSH: &remote.SSH{}}
+	var hosts string
+	var sshOpts multiFlag
+	var noFinal bool
+	fl := flag.NewFlagSet("remote", flag.ContinueOnError)
+	fl.Usage = usage
+	fl.StringVar(&hosts, "hosts", "", "")
+	fl.StringVar(&cfg.PlanFile, "plan", "", "")
+	fl.BoolVar(&cfg.CheckOnly, "check", false, "")
+	fl.IntVar(&cfg.Retries, "retries", 2, "")
+	fl.DurationVar(&cfg.RetryWait, "retry-wait", 15*time.Second, "")
+	fl.BoolVar(&noFinal, "no-final-sync", false, "")
+	fl.StringVar(&cfg.BinDir, "bin-dir", "", "")
+	fl.StringVar(&cfg.OutDir, "out", "", "")
+	fl.StringVar(&cfg.Report, "report", "", "")
+	fl.DurationVar(&cfg.Progress, "progress", 15*time.Second, "")
+	fl.StringVar(&cfg.SSH.SSHCmd, "ssh", "ssh", "")
+	fl.StringVar(&cfg.SSH.SCPCmd, "scp", "scp", "")
+	fl.Var(&sshOpts, "ssh-opt", "")
+	fl.StringVar(&cfg.RemoteDir, "remote-dir", ".fsmig", "")
+	if err := fl.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 3
+	}
+	rest := fl.Args()
+	if hosts == "" || len(rest) < 3 {
+		fmt.Fprintln(os.Stderr, "usage: fsmig remote -hosts FILE [-plan plan.json] [remote options] copy|sync|verify [options] SOURCE TARGET")
+		return 3
+	}
+	if cfg.Progress <= 0 {
+		cfg.Progress = 15 * time.Second // remote processes notice a lost ssh session when they print
+	}
+	for _, o := range sshOpts {
+		cfg.SSH.Opts = append(cfg.SSH.Opts, strings.Fields(o)...)
+	}
+	h, err := remote.ParseHosts(hosts)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fsmig remote: -hosts:", err)
+		return 3
+	}
+	cfg.Hosts = h
+	cfg.FinalSync = !noFinal
+	cfg.Command = rest[0]
+	cfg.Src, cfg.Dst = rest[len(rest)-2], rest[len(rest)-1]
+	cfg.Args = rest[1 : len(rest)-2]
+
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	return remote.Run(ctx, cfg)
+}

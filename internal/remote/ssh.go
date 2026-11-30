@@ -22,9 +22,12 @@ type SSH struct {
 // exit code ssh uses for its own (connection/auth) failures
 const sshFailure = 255
 
+// base puts the user's options first: ssh uses the first value it sees for
+// each option, so -ssh-opt "-o ConnectTimeout=3" overrides the defaults.
 func (s *SSH) base() []string {
-	return append([]string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
-		"-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4"}, s.Opts...)
+	out := append([]string(nil), s.Opts...)
+	return append(out, "-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
+		"-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4")
 }
 
 // Run executes cmd on host and returns the remote exit status.

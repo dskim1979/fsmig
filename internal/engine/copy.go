@@ -29,12 +29,16 @@ type Copier struct {
 
 	links   linkTable
 	bufPool sync.Pool
+	cmp     *Verifier // -checksum: content comparison
 }
 
 func NewCopier(opt *Options, st *Stats, log *Logger, f *Filter) *Copier {
 	c := &Copier{opt: opt, st: st, log: log, filter: f, dirs: newDirStore(), start: time.Now()}
 	c.links.m = map[[2]uint64]*linkRec{}
 	c.bufPool.New = func() any { b := make([]byte, opt.BufSize); return &b }
+	if opt.Checksum {
+		c.cmp = NewVerifier(opt, st, log, f)
+	}
 	return c
 }
 
@@ -47,7 +51,8 @@ func (c *Copier) Run(ctx context.Context) error {
 		}
 	}
 	if _, err := os.Stat(c.opt.Dst); err == nil {
-		c.opt.targetCI = c.opt.targetCI || probeCaseInsensitive(c.opt.Dst)
+		// -dry-run must not write anything, not even the probe file
+		c.opt.targetCI = c.opt.targetCI || probeCaseInsensitive(c.opt.Dst, !c.opt.DryRun)
 	}
 	defer c.dirs.cleanup()
 	w := &Walker{
@@ -174,9 +179,21 @@ func (c *Copier) maybeDelete(d *Entry, dst string, de os.DirEntry, ds *DirState)
 	rel := filepath.Join(d.Rel, name)
 	if isTmpName(name) {
 		// only temp files left over from an earlier, interrupted run
-		if fi, err := de.Info(); err != nil || !fi.ModTime().Before(c.start.Add(-time.Minute)) {
+		if isOwnTmp(name) {
 			return
 		}
+		if fi, err := de.Info(); err != nil || time.Since(fi.ModTime()) < staleTmpAge {
+			return
+		}
+		c.log.Action("delete-stale-temp", rel)
+		if !c.opt.DryRun {
+			if err := os.Remove(filepath.Join(dst, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				c.fail(rel, fmt.Errorf("delete: %w", err))
+				return
+			}
+		}
+		c.st.Deleted.Add(1)
+		return
 	} else {
 		if present, _ := ds.Has(name); present {
 			return
@@ -247,7 +264,16 @@ func (c *Copier) copyFileData(ctx context.Context, e *Entry, dst string) error {
 	}
 	if exists && dfi.Mode().IsRegular() &&
 		(c.opt.NoData || (dfi.Size() == e.Size && timeEqual(dfi.ModTime(), e.MTime, c.opt.Window))) {
-		return c.reconcileMeta(e, dst, dfi)
+		same := true
+		if c.cmp != nil && !c.opt.NoData {
+			var err error
+			if same, err = c.cmp.compareData(ctx, e, dst); err != nil {
+				return fmt.Errorf("checksum: %w", err)
+			}
+		}
+		if same {
+			return c.reconcileMeta(e, dst, dfi)
+		}
 	}
 	if c.opt.NoData {
 		c.warn(e.Rel, errors.New("not present in target, skipped (-nodata)"))
@@ -489,17 +515,35 @@ func (t *linkTable) claim(e *Entry) (*linkRec, bool) {
 	return r, true
 }
 
+// runID is part of every temp file name this process creates, so a later
+// run can tell its own in-flight files from ones an earlier run left behind
+// (kill -9, power loss).
+var runID = func() string {
+	var b [4]byte
+	rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}()
+
 func tmpName(dst string) string {
-	var b [6]byte
+	var b [2]byte
 	rand.Read(b[:])
 	base := filepath.Base(dst)
 	if len(base) > 120 {
 		base = base[:120]
 	}
-	return filepath.Join(filepath.Dir(dst), tmpPrefix+hex.EncodeToString(b[:])+"-"+base)
+	return filepath.Join(filepath.Dir(dst), tmpPrefix+runID+hex.EncodeToString(b[:])+"-"+base)
 }
 
 func isTmpName(name string) bool { return strings.HasPrefix(name, tmpPrefix) }
+
+// isOwnTmp reports whether a temp file name was created by this process.
+func isOwnTmp(name string) bool { return strings.HasPrefix(name, tmpPrefix+runID) }
+
+// staleTmpAge: a temp file of another run that has not been written for this
+// long is treated as left over. A live fsmig writes its temp file at least
+// every few seconds; this only protects other runs writing the same target
+// at the same time (e.g. distributed nodes).
+const staleTmpAge = 5 * time.Second
 
 func sparseCandidate(e *Entry) bool {
 	return sparseSupported && e.Sys.Blocks >= 0 && e.Size > 0 && e.Sys.Blocks*512 < e.Size

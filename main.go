@@ -38,7 +38,7 @@ SOURCE/TARGET are directories: local paths, NFS mounts (/mnt/src),
 or SMB shares (\\server\share\dir on Windows).
 
 common options:
-  -parallel N         concurrent workers (default %d)
+  -parallel N         concurrent workers (default CPUs x 2, 8-64; here %d)
   -exclude GLOB       skip matching entries, repeatable ("*.tmp", "logs/2020/*", "cache/")
   -log FILE           write per-file log
   -report FILE        write report (.json or .html)
@@ -69,6 +69,9 @@ copy, sync:
 sync only:
   -delete             remove target entries that no longer exist in source
   -nodata             reconcile metadata/ACLs only, never copy file contents
+  -checksum           also compare contents of files whose size and mtime match,
+                      and recopy those that differ (fixes "data" from verify -data;
+                      reads both sides fully, as slow as verify -data)
 
 verify:
   -data               compare file contents byte-by-byte (default: metadata only)
@@ -192,6 +195,7 @@ func run(args []string) int {
 		if cmd == "sync" {
 			fl.BoolVar(&opt.Delete, "delete", false, "")
 			fl.BoolVar(&opt.NoData, "nodata", false, "")
+			fl.BoolVar(&opt.Checksum, "checksum", false, "")
 		}
 	case "verify":
 		fl.BoolVar(&opt.Data, "data", false, "")

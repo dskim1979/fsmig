@@ -22,6 +22,7 @@ type Options struct {
 	NoPerm   bool // do not apply/compare mode and ownership (cross-protocol targets)
 	Delete   bool // sync: remove target entries that no longer exist in source
 	NoData   bool // sync: metadata only, never copy file contents
+	Checksum bool // copy/sync: also compare contents when size and mtime match
 	DryRun   bool
 	Atime    bool // restore source atime after reading
 	Window   time.Duration

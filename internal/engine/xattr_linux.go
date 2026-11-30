@@ -20,9 +20,35 @@ import (
 // copies ACLs as well.
 const xattrSupported = true
 
-// Labels assigned by the target system; never copied or compared.
+// ignoredXattr: names that are never copied or compared.
+//   - security.selinux: labels are assigned by the target system.
+//   - trusted.SGI_ACL_FILE / _DEFAULT: XFS shows its POSIX ACLs a second time
+//     under these names to root, in XFS's on-disk format. Copying them as well
+//     would overwrite the (remapped) system.posix_acl_* value with the raw
+//     source ACL, depending on which one happened to be written last.
 func ignoredXattr(name string) bool {
-	return name == "security.selinux"
+	switch name {
+	case "security.selinux", "trusted.SGI_ACL_FILE", "trusted.SGI_ACL_DEFAULT":
+		return true
+	}
+	return false
+}
+
+// xattrOrder sorts names so the POSIX ACLs are written last: setting an ACL
+// can change the file mode, and a fixed order keeps runs reproducible.
+func xattrOrder(x map[string][]byte) []string {
+	names := make([]string, 0, len(x))
+	for n := range x {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		ai, aj := strings.HasPrefix(names[i], "system.posix_acl_"), strings.HasPrefix(names[j], "system.posix_acl_")
+		if ai != aj {
+			return aj
+		}
+		return names[i] < names[j]
+	})
+	return names
 }
 
 func listXattrs(path string) (map[string][]byte, error) {
@@ -72,7 +98,8 @@ func copyXattrs(src, dst string, m *IDMap) []error {
 		return []error{fmt.Errorf("read target xattrs: %w", err)}
 	}
 	var errs []error
-	for name, v := range sx {
+	for _, name := range xattrOrder(sx) {
+		v := sx[name]
 		if cur, ok := dx[name]; ok && bytes.Equal(cur, v) {
 			continue
 		}

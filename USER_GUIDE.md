@@ -1,4 +1,4 @@
-# fsmig 사용 설명서 (v1.1.0)
+# fsmig 사용 설명서 (v1.1.1)
 
 fsmig는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
 Linux, AIX, Solaris, FreeBSD, macOS, Windows에서 같은 명령어로 동작하며, 실행 파일 하나만 있으면 됩니다.
@@ -12,19 +12,19 @@ fsmig는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리�
 ### 배포 폴더 구성
 
 ```
-fsmig-1.1.0/
-├── fsmig-1.1.0-linux-amd64          Linux x86_64
-├── fsmig-1.1.0-linux-arm64          Linux ARM64
-├── fsmig-1.1.0-linux-ppc64le        Linux POWER
-├── fsmig-1.1.0-linux-s390x          Linux on IBM Z
-├── fsmig-1.1.0-aix-ppc64            AIX
-├── fsmig-1.1.0-solaris-amd64        Solaris x86
-├── fsmig-1.1.0-illumos-amd64        illumos (OmniOS 등)
-├── fsmig-1.1.0-freebsd-amd64        FreeBSD
-├── fsmig-1.1.0-darwin-amd64         macOS Intel
-├── fsmig-1.1.0-darwin-arm64         macOS Apple Silicon
-├── fsmig-1.1.0-windows-amd64.exe    Windows x64
-├── fsmig-1.1.0-windows-arm64.exe    Windows ARM64
+fsmig-1.1.1/
+├── fsmig-1.1.1-linux-amd64          Linux x86_64
+├── fsmig-1.1.1-linux-arm64          Linux ARM64
+├── fsmig-1.1.1-linux-ppc64le        Linux POWER
+├── fsmig-1.1.1-linux-s390x          Linux on IBM Z
+├── fsmig-1.1.1-aix-ppc64            AIX
+├── fsmig-1.1.1-solaris-amd64        Solaris x86
+├── fsmig-1.1.1-illumos-amd64        illumos (OmniOS 등)
+├── fsmig-1.1.1-freebsd-amd64        FreeBSD
+├── fsmig-1.1.1-darwin-amd64         macOS Intel
+├── fsmig-1.1.1-darwin-arm64         macOS Apple Silicon
+├── fsmig-1.1.1-windows-amd64.exe    Windows x64
+├── fsmig-1.1.1-windows-arm64.exe    Windows ARM64
 ├── SHA256SUMS                       무결성 확인용
 ├── USER_GUIDE.md                    이 문서
 ├── README.md
@@ -37,21 +37,21 @@ fsmig-1.1.0/
 ### Unix에서 실행
 
 ```sh
-cp fsmig-1.1.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
+cp fsmig-1.1.1-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
 chmod +x /tmp/fsmig
 /tmp/fsmig version
 ```
 
-이름을 바꾸지 않고 `./fsmig-1.1.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
+이름을 바꾸지 않고 `./fsmig-1.1.1-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
 이 문서의 예시는 편의상 `fsmig`라고 적었습니다.
 
 ### Windows에서 실행
 
-`fsmig-1.1.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
+`fsmig-1.1.1-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
 그다음 **관리자 권한 명령 프롬프트**에서 실행합니다.
 
 ```bat
-C:	oolssmig.exe version
+C:\tools\fsmig.exe version
 ```
 
 ### 여러 서버를 원격으로 실행할 때 (`fsmig remote`)
@@ -59,8 +59,8 @@ C:	oolssmig.exe version
 컨트롤러 서버에 **배포 폴더를 통째로 복사**하고, 그 폴더 안의 실행 파일로 `remote`를 실행합니다.
 
 ```sh
-cd fsmig-1.1.0
-./fsmig-1.1.0-linux-amd64 remote -hosts hosts.txt ...
+cd fsmig-1.1.1
+./fsmig-1.1.1-linux-amd64 remote -hosts hosts.txt ...
 ```
 
 `remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.fsmig/`에 자동으로 복사한 뒤 실행합니다.
@@ -127,6 +127,9 @@ echo $?      # 0 이면 완전히 일치
 - `-data`를 주면 파일 내용을 **바이트 단위**로 비교합니다. 빼면 크기·시각·권한만 비교하므로 빠릅니다.
 - 대상에만 있는 파일, 빠진 파일, 내용이나 권한이 다른 파일을 보고서에 표시합니다.
 - 다른 도구로 복사한 데이터도 검증할 수 있습니다.
+- **`-data`에서만 `data` 차이가 나오면** 크기·시각은 같고 내용만 다른 파일입니다. 일반 sync는 크기·시각으로 비교하므로 이 파일을 고치지 않습니다. `fsmig sync -checksum 원본 대상`으로 내용까지 비교해 다시 복사하세요(verify -data만큼 시간이 걸립니다).
+- FIFO·소켓·장치 파일은 copy가 경고를 남기고 건너뛰며, verify도 차이가 아닌 경고로만 표시합니다.
+- 대상에 남은 `.fsmig-tmp-*` 파일(강제 종료된 복사의 흔적)은 "대상에만 있음"으로 보고합니다.
 
 ---
 
@@ -330,9 +333,10 @@ fsmig sync -acl -delete \
 | `-noowner` | root로 실행해도 uid/gid는 보존하지 않음 |
 | `-preserve-atime` | 원본을 읽은 뒤 원본의 접근 시각을 되돌림 |
 | `-mtime-window 2s` | 시각 오차를 허용 (FAT 계열이나 일부 SMB) |
-| `-dry-run` | 바꿀 내용만 보여 주고 실제로는 바꾸지 않음 |
+| `-dry-run` | 바꿀 내용만 보여 주고 대상에는 아무것도 쓰지 않음 |
 | `-delete` | (sync 전용) 원본에서 지워진 항목을 대상에서도 삭제 |
 | `-nodata` | (sync 전용) 데이터는 복사하지 않고 권한·ACL만 맞춤 |
+| `-checksum` | (sync 전용) 크기·시각이 같은 파일도 내용을 비교해 다르면 다시 복사 |
 
 ### verify
 
@@ -395,7 +399,29 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 
 ---
 
-## 10. 문제 해결
+## 10. 테스트 방법
+
+배포 폴더의 `test/acceptance.sh`가 복사, 증분 동기화, 검증, 손상 탐지, QoS, 분산 계획을 자동으로 시험합니다(Unix 전용).
+
+```sh
+sh test/acceptance.sh ./fsmig-1.1.1-linux-amd64 /tmp/fsmig-acc
+```
+
+- 항목마다 PASS/FAIL을 출력하고, 실패가 하나라도 있으면 종료 코드 1을 돌려줍니다.
+- 지정한 작업 폴더만 사용합니다(실행할 때마다 지우고 새로 만듭니다).
+- root로 실행하면 소유자 보존, `setfacl`이 있으면 POSIX ACL 복사와 `-idmap` ACL 변환도 시험합니다.
+- 강제 종료(kill -9) 뒤 정리 시험이 있어서 전체 시간은 30초 정도 걸립니다.
+- 정상이면 마지막 줄이 `0 failed`입니다. 항목 수는 환경에 따라 다릅니다.
+
+| 실행 환경 | 항목 수 |
+|---|---|
+| Linux, root, `setfacl` 있음 | 50 |
+| Linux, 일반 계정, `setfacl` 있음 | 49 |
+| AIX·Solaris 등, root (`setfacl` 없음) | 44 |
+| 일반 계정, `setfacl` 없음 | 43 |
+- `FSMIG_SSH_HOST=user@host`를 주면 `remote -check`도 시험합니다.
+
+## 11. 문제 해결
 
 | 증상 | 조치 |
 |---|---|
@@ -404,7 +430,9 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 | `skipped: name differs only by case` | 대상(SMB)이 대소문자를 구분하지 않습니다. 원본에서 이름을 바꾼 뒤 sync합니다. `scan`으로 미리 찾을 수 있습니다 |
 | sync할 때마다 `meta(mode)`가 반복됨 | NFS→SMB처럼 프로토콜이 다르면 `-noperm`을 사용합니다 |
 | 매번 mtime이 다르다고 나옴 | 대상의 시각 정밀도가 낮습니다. `-mtime-window 2s`를 사용합니다 |
-| 대상에 `.fsmig-tmp-*` 파일이 남음 | 강제 종료(kill -9)된 흔적입니다. `sync -delete`가 정리합니다 |
+| 대상에 `.fsmig-tmp-*` 파일이 남음 | 강제 종료(kill -9)된 흔적입니다. verify가 "대상에만 있음"으로 보고하고, `sync -delete`가 정리합니다(마지막으로 쓰인 지 5초가 지난 것만) |
+| verify -data에서 `data` 차이가 계속 나옴 | 크기·시각이 같고 내용만 다른 파일입니다. `sync -checksum`으로 다시 복사합니다 |
+| remote에서 접속 대기 시간을 줄이고 싶음 | `-ssh-opt "-o ConnectTimeout=5"`처럼 지정하면 기본값(15초) 대신 적용됩니다 |
 | remote에서 `version mismatch` | 컨트롤러와 같은 버전의 바이너리를 `-bin-dir`로 지정합니다 |
 | 업무 시간에 NAS 응답이 느려짐 | `-schedule`로 업무 시간대 속도와 초당 파일 수를 낮추고, `-parallel`도 줄입니다 |
 | 작업이 아침까지 안 끝남 | `-stop-at 07:30`으로 멈추고 다음 날 같은 명령을 실행하면 이어서 진행합니다 |
@@ -412,10 +440,13 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 
 ---
 
-## 11. 현재 버전의 제약
+## 12. 현재 버전의 제약
 
 - **AIX와 Solaris의 ACL:** 아직 복사하지 않습니다. 권한, 소유자, 시각은 보존합니다.
 - **NFS↔SMB 교차 이전:** POSIX 권한을 NTFS ACL로 자동 변환하지 않습니다. `-noperm`으로 데이터만 옮기고 대상의 상속 ACL을 쓰세요.
 - **Windows의 하드링크·sparse 파일:** 보존하지 않습니다. 정션(junction)은 경고를 남기고 건너뜁니다.
 - **remote의 Windows 노드:** 기본 셸이 cmd.exe인 경우만 지원합니다.
+- **특수 파일:** FIFO, 소켓, 장치 파일은 복사하지 않습니다(경고만 남김).
+- **분산 계획:** 논리 크기 기준으로 나누므로 sparse 파일이 많으면 노드 부하가 한쪽으로 치우칠 수 있습니다.
+- **동시 실행:** `sync -delete`는 같은 대상에 다른 fsmig가 쓰고 있지 않을 때 실행하세요. 다른 실행이 일시 정지(pause) 중이면 그 임시 파일을 지울 수 있습니다.
 - **실기 검증 범위:** Linux에서는 실제 데이터와 실제 SSH로 검증했습니다. Windows, AIX, Solaris 실기 검증은 아직입니다. 운영 데이터에 쓰기 전에 시험 볼륨으로 먼저 확인하세요.

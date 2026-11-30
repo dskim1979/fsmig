@@ -244,3 +244,12 @@ cd "`+home+`" && cp "$src" "$dst"
 		t.Fatalf("verify exit %d\n%s", code, out.String())
 	}
 }
+
+// D4: user options come first, so they win over the built-in defaults.
+func TestSSHUserOptsFirst(t *testing.T) {
+	s := &SSH{Opts: []string{"-o", "ConnectTimeout=3"}}
+	b := s.base()
+	if b[0] != "-o" || b[1] != "ConnectTimeout=3" {
+		t.Fatalf("user options must come first: %v", b)
+	}
+}

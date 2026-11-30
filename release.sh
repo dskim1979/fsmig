@@ -18,8 +18,9 @@ echo "== package $OUT"
 rm -rf "release/$NAME" "release/$NAME.zip" "release/$NAME.tar.gz"
 mkdir -p "$OUT/examples"
 cp dist/fsmig-"$VERSION"-* "$OUT/"
-cp README.md USER_GUIDE.md "$OUT/"
+cp README.md USER_GUIDE.md CHANGES.md "$OUT/"
 cp examples/* "$OUT/examples/"
+mkdir -p "$OUT/test" && cp test/acceptance.sh "$OUT/test/"
 (cd "$OUT" && sha256sum fsmig-* > SHA256SUMS)
 
 (cd release && tar czf "$NAME.tar.gz" "$NAME")

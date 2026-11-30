@@ -99,6 +99,13 @@ func (v *Verifier) checkExtras(ctx context.Context, d *Entry, ds *DirState) {
 				continue
 			}
 			rel := filepath.Join(d.Rel, de.Name())
+			if isTmpName(de.Name()) {
+				// never part of a finished copy: left by an interrupted run
+				// (or a copy is still running); sync -delete removes it
+				v.st.Extra.Add(1)
+				v.log.Diff(rel, "extra", "leftover fsmig temp file (interrupted run); sync -delete removes it")
+				continue
+			}
 			if v.filter.Excluded(rel, de.IsDir()) {
 				continue
 			}
@@ -120,6 +127,13 @@ func (v *Verifier) checkExtras(ctx context.Context, d *Entry, ds *DirState) {
 func (v *Verifier) onEntry(ctx context.Context, e *Entry) {
 	dst := v.dst(e.Rel)
 	dfi, err := os.Lstat(dst)
+	if errors.Is(err, fs.ErrNotExist) && e.Kind == KindOther {
+		// copy/sync skip fifos, sockets and device files with a warning;
+		// report them the same way instead of as a difference
+		v.st.Warnings.Add(1)
+		v.log.Warn(e.Rel, errors.New("special file (fifo/socket/device) not copied by fsmig"))
+		return
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		v.st.Missing.Add(1)
 		v.log.Diff(e.Rel, "missing", e.Kind.String()+" not in target")

@@ -1,4 +1,4 @@
-# fsmig 사용 설명서 (v1.1.1)
+# fsmig 사용 설명서 (v1.2.0)
 
 fsmig는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
 Linux, AIX, Solaris, FreeBSD, macOS, Windows에서 같은 명령어로 동작하며, 실행 파일 하나만 있으면 됩니다.
@@ -12,19 +12,19 @@ fsmig는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리�
 ### 배포 폴더 구성
 
 ```
-fsmig-1.1.1/
-├── fsmig-1.1.1-linux-amd64          Linux x86_64
-├── fsmig-1.1.1-linux-arm64          Linux ARM64
-├── fsmig-1.1.1-linux-ppc64le        Linux POWER
-├── fsmig-1.1.1-linux-s390x          Linux on IBM Z
-├── fsmig-1.1.1-aix-ppc64            AIX
-├── fsmig-1.1.1-solaris-amd64        Solaris x86
-├── fsmig-1.1.1-illumos-amd64        illumos (OmniOS 등)
-├── fsmig-1.1.1-freebsd-amd64        FreeBSD
-├── fsmig-1.1.1-darwin-amd64         macOS Intel
-├── fsmig-1.1.1-darwin-arm64         macOS Apple Silicon
-├── fsmig-1.1.1-windows-amd64.exe    Windows x64
-├── fsmig-1.1.1-windows-arm64.exe    Windows ARM64
+fsmig-1.2.0/
+├── fsmig-1.2.0-linux-amd64          Linux x86_64
+├── fsmig-1.2.0-linux-arm64          Linux ARM64
+├── fsmig-1.2.0-linux-ppc64le        Linux POWER
+├── fsmig-1.2.0-linux-s390x          Linux on IBM Z
+├── fsmig-1.2.0-aix-ppc64            AIX
+├── fsmig-1.2.0-solaris-amd64        Solaris x86
+├── fsmig-1.2.0-illumos-amd64        illumos (OmniOS 등)
+├── fsmig-1.2.0-freebsd-amd64        FreeBSD
+├── fsmig-1.2.0-darwin-amd64         macOS Intel
+├── fsmig-1.2.0-darwin-arm64         macOS Apple Silicon
+├── fsmig-1.2.0-windows-amd64.exe    Windows x64
+├── fsmig-1.2.0-windows-arm64.exe    Windows ARM64
 ├── SHA256SUMS                       무결성 확인용
 ├── USER_GUIDE.md                    이 문서
 ├── README.md
@@ -37,17 +37,17 @@ fsmig-1.1.1/
 ### Unix에서 실행
 
 ```sh
-cp fsmig-1.1.1-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
+cp fsmig-1.2.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
 chmod +x /tmp/fsmig
 /tmp/fsmig version
 ```
 
-이름을 바꾸지 않고 `./fsmig-1.1.1-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
+이름을 바꾸지 않고 `./fsmig-1.2.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
 이 문서의 예시는 편의상 `fsmig`라고 적었습니다.
 
 ### Windows에서 실행
 
-`fsmig-1.1.1-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
+`fsmig-1.2.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
 그다음 **관리자 권한 명령 프롬프트**에서 실행합니다.
 
 ```bat
@@ -59,8 +59,8 @@ C:\tools\fsmig.exe version
 컨트롤러 서버에 **배포 폴더를 통째로 복사**하고, 그 폴더 안의 실행 파일로 `remote`를 실행합니다.
 
 ```sh
-cd fsmig-1.1.1
-./fsmig-1.1.1-linux-amd64 remote -hosts hosts.txt ...
+cd fsmig-1.2.0
+./fsmig-1.2.0-linux-amd64 remote -hosts hosts.txt ...
 ```
 
 `remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.fsmig/`에 자동으로 복사한 뒤 실행합니다.
@@ -130,6 +130,31 @@ echo $?      # 0 이면 완전히 일치
 - **`-data`에서만 `data` 차이가 나오면** 크기·시각은 같고 내용만 다른 파일입니다. 일반 sync는 크기·시각으로 비교하므로 이 파일을 고치지 않습니다. `fsmig sync -checksum 원본 대상`으로 내용까지 비교해 다시 복사하세요(verify -data만큼 시간이 걸립니다).
 - FIFO·소켓·장치 파일은 copy가 경고를 남기고 건너뛰며, verify도 차이가 아닌 경고로만 표시합니다.
 - 대상에 남은 `.fsmig-tmp-*` 파일(강제 종료된 복사의 흔적)은 "대상에만 있음"으로 보고합니다.
+
+### 결과 보고서 (`-report`)
+
+모든 명령은 `-report 파일.html`로 **한국어 HTML 보고서**를, `-report 파일.json`으로 스크립트용 JSON을 만듭니다.
+`-report-title`로 보고서 제목을 붙이면 여러 차수의 보고서를 구분하기 쉽습니다.
+
+```sh
+fsmig verify -data -acl -report verify-1차.html -report-title "1차 검증 - 영업팀 NAS" /mnt/old/vol1 /mnt/new/vol1
+```
+
+| 영역 | 내용 |
+|---|---|
+| 판정 | 맨 위 색 띠: 초록(정상)·주황(시간 제한·중단)·빨강(차이·오류). 종료 코드와 **다음에 할 일**을 함께 표시 |
+| 작업 정보 | 원본, 대상, 시작·종료 시각, 소요 시간, 실행 호스트, 버전 |
+| 핵심 지표 | scan: 파일 수·용량·평균 크기·1년 넘게 안 바뀐 데이터 비율 / copy·sync: 복사 건수·전송 속도·처리 속도 / verify: **일치율**, 불일치·없음·대상에만 있음, 내용 비교량 |
+| 이관 준비 점검 (scan) | 읽기 오류, 대소문자 충돌, Windows 비호환 이름, 260자 넘는 경로, 특수 파일, sparse 파일을 양호·주의·조치 필요로 판정 |
+| 차이 목록 (verify) | 구분별·원인별(내용, 크기, 수정 시각, 권한, 소유자, ACL…) 집계와 전체 목록. 구분 선택과 경로 검색으로 걸러 볼 수 있음 |
+| 오류 | 유형별 집계(권한 거부, 공간 부족, 작업 중 사라짐, 네트워크·NFS 등)와 유형별 조치 안내 |
+| 노드별 결과 (remote) | 노드마다 상태, 소요 시간, 시도 횟수, 처리 건수 |
+| 상세 집계·옵션 | 모든 집계 값과 실행 옵션을 한국어로 |
+
+- 보고서는 파일 하나로 끝나며 인터넷 연결 없이 열립니다. 브라우저에서 인쇄(PDF 저장)하면 결과 보고서로 첨부할 수 있습니다.
+- 목록은 종류별로 최대 10,000건까지 담습니다. 전체는 `-log` 파일에 있습니다.
+- JSON 보고서는 나중에 HTML로 바꿀 수 있습니다: `fsmig report -title "제목" verify.json verify.html`. 원격 실행의 노드별 JSON(`fsmig-run-*/report-n0.json`)과 `summary.json`도 같은 방법으로 볼 수 있습니다.
+- 예시 보고서와 화면: [docs/samples](docs/samples/README.md)
 
 ---
 
@@ -317,7 +342,8 @@ fsmig sync -acl -delete \
 | `-parallel N` | 동시 작업 수 (기본: CPU 수 × 2, 8~64) |
 | `-exclude 패턴` | 제외할 항목. 반복해서 지정할 수 있습니다. `"*.tmp"`(이름), `"logs/2020/*"`(경로), `"cache/"`(디렉터리만) |
 | `-log 파일` | 파일 단위 상세 로그 |
-| `-report 파일` | 결과 보고서. `.html` 또는 `.json` |
+| `-report 파일` | 결과 보고서. `.html`(한국어, 사람용) 또는 `.json`(스크립트용) |
+| `-report-title 제목` | 보고서 맨 위 제목 (예: `"1차 이관 - 영업팀 NAS"`) |
 | `-progress 10s` | 진행 표시 간격. `0`이면 끕니다 |
 | `-v` | 모든 작업과 차이점을 화면에 출력 |
 | `-bwlimit`, `-files-per-sec`, `-schedule`, `-stop-at`, `-max-time` | 부하 제어 (6장) |
@@ -372,6 +398,7 @@ fsmig sync -acl -delete \
 
 ```sh
 fsmig probe /mnt/src /mnt/dst      # 이 서버에서 경로 접근과 권한 점검
+fsmig report verify.json verify.html   # JSON 보고서를 한국어 HTML 보고서로 변환 (-title 로 제목 지정)
 fsmig version
 fsmig help
 ```
@@ -404,7 +431,7 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 배포 폴더의 `test/acceptance.sh`가 복사, 증분 동기화, 검증, 손상 탐지, QoS, 분산 계획을 자동으로 시험합니다(Unix 전용).
 
 ```sh
-sh test/acceptance.sh ./fsmig-1.1.1-linux-amd64 /tmp/fsmig-acc
+sh test/acceptance.sh ./fsmig-1.2.0-linux-amd64 /tmp/fsmig-acc
 ```
 
 - 항목마다 PASS/FAIL을 출력하고, 실패가 하나라도 있으면 종료 코드 1을 돌려줍니다.

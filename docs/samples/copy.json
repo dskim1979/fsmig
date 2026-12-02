@@ -1,0 +1,62 @@
+{
+  "tool": "fsmig",
+  "version": "1.2.0",
+  "command": "copy",
+  "host": "fileserver01",
+  "platform": "linux/amd64",
+  "source": "/mnt/old_nas/dept",
+  "target": "/mnt/new_nas/dept",
+  "start": "2026-12-02T06:30:24.218799399Z",
+  "end": "2026-12-02T06:30:24.511257414Z",
+  "elapsed_seconds": 0.292458031,
+  "status": "completed with errors",
+  "counters": {
+    "copied": 1375,
+    "copied_bytes": 423628174,
+    "deleted": 0,
+    "dirs": 73,
+    "dirs_created": 72,
+    "errors": 1,
+    "excluded": 0,
+    "files": 1376,
+    "hardlinked": 1,
+    "metadata_updated": 0,
+    "source_bytes": 423802174,
+    "special": 1,
+    "symlinks": 0,
+    "unchanged": 1,
+    "warnings": 1
+  },
+  "options": {
+    "acl": "true",
+    "ads": "false",
+    "bwlimit": "0 B/s",
+    "checksum": "false",
+    "data": "false",
+    "delete": "false",
+    "dry_run": "false",
+    "exclude": "",
+    "mtime_window": "0s",
+    "nodata": "false",
+    "noperm": "false",
+    "owner": "false",
+    "parallel": "16"
+  },
+  "notes": [
+    "not running as root: file ownership (uid/gid) is not preserved"
+  ],
+  "errors": [
+    {
+      "path": "인사팀/급여(잠김)",
+      "kind": "error",
+      "detail": "open /mnt/old_nas/dept/인사팀/급여(잠김): permission denied"
+    }
+  ],
+  "warnings_list": [
+    {
+      "path": "개발팀/run/app.pipe",
+      "kind": "warning",
+      "detail": "special file skipped (fifo/socket/device/junction)"
+    }
+  ]
+}

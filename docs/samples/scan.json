@@ -1,0 +1,375 @@
+{
+  "tool": "fsmig",
+  "version": "1.2.0",
+  "command": "scan",
+  "host": "fileserver01",
+  "platform": "linux/amd64",
+  "source": "/mnt/old_nas/dept",
+  "start": "2026-12-02T06:30:24.177528097Z",
+  "end": "2026-12-02T06:30:24.184506441Z",
+  "elapsed_seconds": 0.006978347,
+  "status": "ok",
+  "counters": {
+    "case_collisions": 1,
+    "dirs": 73,
+    "errors": 0,
+    "excluded": 0,
+    "files": 1377,
+    "source_bytes": 423802181,
+    "special": 1,
+    "symlinks": 0,
+    "warnings": 0,
+    "windows_incompatible_names": 3
+  },
+  "options": {
+    "acl": "false",
+    "ads": "false",
+    "bwlimit": "0 B/s",
+    "checksum": "false",
+    "data": "false",
+    "delete": "false",
+    "dry_run": "false",
+    "exclude": "",
+    "mtime_window": "0s",
+    "nodata": "false",
+    "noperm": "false",
+    "owner": "false",
+    "parallel": "16"
+  },
+  "scan": {
+    "size_histogram": [
+      {
+        "label": "0 B",
+        "files": 1,
+        "bytes": 0
+      },
+      {
+        "label": "\u003c 8 KiB",
+        "files": 398,
+        "bytes": 1710145
+      },
+      {
+        "label": "8-64 KiB",
+        "files": 700,
+        "bytes": 23490672
+      },
+      {
+        "label": "64 KiB-1 MiB",
+        "files": 220,
+        "bytes": 66742500
+      },
+      {
+        "label": "1-10 MiB",
+        "files": 55,
+        "bytes": 222750000
+      },
+      {
+        "label": "10-100 MiB",
+        "files": 3,
+        "bytes": 109108864
+      },
+      {
+        "label": "100 MiB-1 GiB",
+        "files": 0,
+        "bytes": 0
+      },
+      {
+        "label": "1-10 GiB",
+        "files": 0,
+        "bytes": 0
+      },
+      {
+        "label": "\u003e= 10 GiB",
+        "files": 0,
+        "bytes": 0
+      }
+    ],
+    "mtime_age_histogram": [
+      {
+        "label": "\u003c 1 day",
+        "files": 15,
+        "bytes": 67178181
+      },
+      {
+        "label": "1-30 days",
+        "files": 153,
+        "bytes": 801540
+      },
+      {
+        "label": "1-6 months",
+        "files": 308,
+        "bytes": 20398366
+      },
+      {
+        "label": "6-12 months",
+        "files": 76,
+        "bytes": 52633542
+      },
+      {
+        "label": "1-2 years",
+        "files": 141,
+        "bytes": 122037687
+      },
+      {
+        "label": "2-5 years",
+        "files": 345,
+        "bytes": 125602895
+      },
+      {
+        "label": "\u003e 5 years",
+        "files": 339,
+        "bytes": 35149970
+      }
+    ],
+    "largest_files": [
+      {
+        "name": "개발팀/vm/disk.img",
+        "files": 1,
+        "bytes": 67108864
+      },
+      {
+        "name": "공용/교육자료/신입사원_교육.mp4",
+        "files": 1,
+        "bytes": 24000000
+      },
+      {
+        "name": "공용/교육자료/보안교육_2025.mp4",
+        "files": 1,
+        "bytes": 18000000
+      },
+      {
+        "name": "디자인팀/원본/시안_29.psd",
+        "files": 1,
+        "bytes": 6350000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-24.tar.gz",
+        "files": 1,
+        "bytes": 6300000
+      },
+      {
+        "name": "디자인팀/원본/시안_28.psd",
+        "files": 1,
+        "bytes": 6200000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-23.tar.gz",
+        "files": 1,
+        "bytes": 6100000
+      },
+      {
+        "name": "디자인팀/원본/시안_27.psd",
+        "files": 1,
+        "bytes": 6050000
+      },
+      {
+        "name": "디자인팀/원본/시안_26.psd",
+        "files": 1,
+        "bytes": 5900000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-22.tar.gz",
+        "files": 1,
+        "bytes": 5900000
+      },
+      {
+        "name": "디자인팀/원본/시안_25.psd",
+        "files": 1,
+        "bytes": 5750000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-21.tar.gz",
+        "files": 1,
+        "bytes": 5700000
+      },
+      {
+        "name": "디자인팀/원본/시안_24.psd",
+        "files": 1,
+        "bytes": 5600000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-20.tar.gz",
+        "files": 1,
+        "bytes": 5500000
+      },
+      {
+        "name": "디자인팀/원본/시안_23.psd",
+        "files": 1,
+        "bytes": 5450000
+      },
+      {
+        "name": "디자인팀/원본/시안_22.psd",
+        "files": 1,
+        "bytes": 5300000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-19.tar.gz",
+        "files": 1,
+        "bytes": 5300000
+      },
+      {
+        "name": "디자인팀/원본/시안_21.psd",
+        "files": 1,
+        "bytes": 5150000
+      },
+      {
+        "name": "개발팀/빌드산출물/release-18.tar.gz",
+        "files": 1,
+        "bytes": 5100000
+      },
+      {
+        "name": "디자인팀/원본/시안_20.psd",
+        "files": 1,
+        "bytes": 5000000
+      }
+    ],
+    "top_level_dirs": [
+      {
+        "name": "개발팀",
+        "files": 426,
+        "bytes": 166477464
+      },
+      {
+        "name": "디자인팀",
+        "files": 60,
+        "bytes": 138600000
+      },
+      {
+        "name": "공용",
+        "files": 610,
+        "bytes": 61538710
+      },
+      {
+        "name": "영업팀",
+        "files": 240,
+        "bytes": 55386000
+      },
+      {
+        "name": "인사팀",
+        "files": 41,
+        "bytes": 1800007
+      }
+    ],
+    "top_extensions": [
+      {
+        "name": ".psd",
+        "files": 30,
+        "bytes": 125250000
+      },
+      {
+        "name": ".gz",
+        "files": 25,
+        "bytes": 97500000
+      },
+      {
+        "name": ".img",
+        "files": 1,
+        "bytes": 67108864
+      },
+      {
+        "name": ".pdf",
+        "files": 121,
+        "bytes": 46734000
+      },
+      {
+        "name": ".mp4",
+        "files": 2,
+        "bytes": 42000000
+      },
+      {
+        "name": ".docx",
+        "files": 601,
+        "bytes": 19364700
+      },
+      {
+        "name": ".png",
+        "files": 30,
+        "bytes": 13350000
+      },
+      {
+        "name": ".xlsx",
+        "files": 161,
+        "bytes": 10626007
+      },
+      {
+        "name": ".go",
+        "files": 400,
+        "bytes": 1868600
+      },
+      {
+        "name": ".txt",
+        "files": 5,
+        "bytes": 8
+      },
+      {
+        "name": ".",
+        "files": 1,
+        "bytes": 2
+      }
+    ],
+    "top_owners": [
+      {
+        "name": "fileadm (1000)",
+        "files": 1377,
+        "bytes": 423802181
+      }
+    ],
+    "max_depth": 5,
+    "longest_path": 366,
+    "hardlinked_files": 2,
+    "sparse_files": 1,
+    "empty_files": 1,
+    "case_collisions": 1,
+    "windows_incompatible_names": 3,
+    "plan": {
+      "tool": "fsmig",
+      "source": "/mnt/old_nas/dept",
+      "depth": 1,
+      "nodes": 2,
+      "units": {
+        "개발팀": 0,
+        "공용": 1,
+        "디자인팀": 1,
+        "영업팀": 0,
+        "인사팀": 1
+      },
+      "load": [
+        {
+          "node": 0,
+          "units": 2,
+          "files": 706,
+          "bytes": 221863464
+        },
+        {
+          "node": 1,
+          "units": 3,
+          "files": 744,
+          "bytes": 201938717
+        }
+      ],
+      "created": "2026-12-02T06:30:24Z"
+    }
+  },
+  "differences": [
+    {
+      "path": "공용/Readme.txt",
+      "kind": "case-collision",
+      "detail": "differs only by case from README.txt"
+    },
+    {
+      "path": "공용/회의록:최종.txt",
+      "kind": "windows-name",
+      "detail": "contains a character not allowed on Windows"
+    },
+    {
+      "path": "공용/CON.txt",
+      "kind": "windows-name",
+      "detail": "reserved device name on Windows"
+    },
+    {
+      "path": "공용/메모.",
+      "kind": "windows-name",
+      "detail": "ends with a dot or space"
+    }
+  ]
+}

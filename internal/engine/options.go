@@ -16,25 +16,26 @@ type Options struct {
 	Parallel int
 	Excludes []string
 
-	ACL      bool // unix: xattrs incl. POSIX/NFSv4 ACLs; windows: security descriptors
-	ADS      bool // windows: alternate data streams
-	Owner    bool // unix: preserve uid/gid (auto-enabled when running as root)
-	NoPerm   bool // do not apply/compare mode and ownership (cross-protocol targets)
-	Delete   bool // sync: remove target entries that no longer exist in source
-	NoData   bool // sync: metadata only, never copy file contents
-	Checksum bool // copy/sync: also compare contents when size and mtime match
-	DryRun   bool
-	Atime    bool // restore source atime after reading
-	Window   time.Duration
-	Data     bool // verify: full byte-by-byte comparison
-	NoExtra  bool // verify: don't report entries that only exist in target
-	BufSize  int
-	TopN     int
-	Index    string // scan: write a gzipped JSONL catalog
-	LogFile  string
-	Report   string // .json or .html
-	Verbose  bool
-	Progress time.Duration
+	ACL         bool // unix: xattrs incl. POSIX/NFSv4 ACLs; windows: security descriptors
+	ADS         bool // windows: alternate data streams
+	Owner       bool // unix: preserve uid/gid (auto-enabled when running as root)
+	NoPerm      bool // do not apply/compare mode and ownership (cross-protocol targets)
+	Delete      bool // sync: remove target entries that no longer exist in source
+	NoData      bool // sync: metadata only, never copy file contents
+	Checksum    bool // copy/sync: also compare contents when size and mtime match
+	DryRun      bool
+	Atime       bool // restore source atime after reading
+	Window      time.Duration
+	Data        bool // verify: full byte-by-byte comparison
+	NoExtra     bool // verify: don't report entries that only exist in target
+	BufSize     int
+	TopN        int
+	Index       string // scan: write a gzipped JSONL catalog
+	LogFile     string
+	ReportTitle string // free text shown at the top of the report
+	Report      string // .json or .html
+	Verbose     bool
+	Progress    time.Duration
 
 	BWLimit  int64      // bytes/s per process, 0 = unlimited
 	IDMap    *IDMap     // uid/gid/SID translation

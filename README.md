@@ -22,6 +22,18 @@ fsmig verify -data -acl -report verify.html /mnt/old_nas/vol1 /mnt/new_nas/vol1
 
 Windows(SMB)에서는 관리자 권한 또는 Backup Operators 그룹으로 실행합니다.
 
+## 결과 보고서
+
+`-report 파일.html`은 **한국어 HTML 보고서**를 만듭니다. 맨 위에 판정(정상·차이·오류)과 다음에 할 일을 보여 주고,
+verify는 일치율과 원인별 차이, scan은 이관 준비 점검(Windows 비호환 이름, 긴 경로, 특수 파일 등)을 담습니다.
+`-report-title`로 제목을 붙이고, 브라우저에서 인쇄하면 결과 보고서로 첨부할 수 있습니다.
+
+| 정합성 검증 — 차이 발견 | 사전 조사 |
+|---|---|
+| [![verify 보고서](docs/images/verify-diff-top.png)](docs/images/verify-diff.png) | [![scan 보고서](docs/images/scan-top.png)](docs/images/scan.png) |
+
+예시 보고서 6종(scan, copy, 차이가 있는 verify, sync, 최종 verify, 2노드 remote)과 전체 화면은 [docs/samples](docs/samples/README.md)에 있습니다.
+
 ```bat
 fsmig.exe copy -acl -ads \\oldfs\share\dept \\newfs\share\dept
 fsmig.exe verify -data -acl -ads \\oldfs\share\dept \\newfs\share\dept
@@ -39,7 +51,7 @@ fsmig.exe verify -data -acl -ads \\oldfs\share\dept \\newfs\share\dept
 | Windows 메타데이터 | `-acl`: 보안 설명자(소유자, 그룹, DACL, SACL)를 그대로 복사. 상속 재계산이나 하위 전파가 없어 정확하고 빠름. 생성·수정·접근 시각, 파일 속성(읽기 전용, 숨김, 시스템, 보관). `-ads`: 대체 데이터 스트림 |
 | Windows 권한 | SeBackup, SeRestore, SeSecurity 권한을 자동으로 켜서 ACL로 막힌 파일도 읽고 소유자를 보존. 권한이 부족하면 실행 시작 시 알려 줌 |
 | 필터 | `-exclude "*.tmp"`, `-exclude "logs/2020/*"`, `-exclude "cache/"`(디렉터리만), 반복 지정 가능 |
-| 리포트 | 콘솔 요약, `-report x.html` / `x.json`, `-log` 파일별 로그, `scan -index` 전체 카탈로그(JSONL.gz) |
+| 리포트 | 콘솔 요약, `-report x.html`(한국어 보고서: 판정·조치 안내, 일치율, 원인별 차이, 오류 유형, 이관 준비 점검, 노드별 결과) / `x.json`, `fsmig report`(JSON→HTML 변환), `-log` 파일별 로그, `scan -index` 전체 카탈로그(JSONL.gz) |
 | 안전장치 | `-dry-run`, 원본과 대상 경로가 겹치면 거부, Ctrl+C로 안전하게 중단 |
 | 부하 제어 (QoS) | `-bwlimit 200M`(대역폭), `-files-per-sec 3000`(메타데이터 부하), `-schedule "Mon-Fri 08:00-19:00=100M/2000; 12:00-13:00=pause; *=0"`(요일·시간대별 자동 조절, 일시 정지), `-stop-at 07:30`/`-max-time 8h`(지정 시각에 안전하게 멈추고 다음 실행에서 이어서 진행) |
 | 대용량 | 디렉터리를 1만 개씩 나눠 읽고 stat를 병렬 처리해, 한 디렉터리에 파일이 수백만 개여도 문제없음. 디렉터리 목록은 20만 개를 넘으면 디스크로 내려 메모리 사용이 일정. 실측: 파일 50만 개 copy 63초, 최대 메모리 61MB |

@@ -1,0 +1,132 @@
+{
+  "tool": "fsmig",
+  "version": "1.2.0",
+  "command": "copy",
+  "host": "fileserver01",
+  "platform": "remote",
+  "source": "/mnt/old_nas/dept",
+  "target": "/mnt/new_nas/dept",
+  "start": "2026-12-02T06:30:26.057912702Z",
+  "end": "2026-12-02T06:30:26.423859919Z",
+  "elapsed_seconds": 0.365947216,
+  "status": "ok",
+  "counters": {
+    "copied": 1378,
+    "copied_bytes": 423832185,
+    "deleted": 0,
+    "dirs": 73,
+    "dirs_created": 72,
+    "errors": 0,
+    "excluded": 0,
+    "files": 1378,
+    "final_sync_copied": 0,
+    "hardlinked": 0,
+    "metadata_updated": 0,
+    "source_bytes": 423832185,
+    "special": 1,
+    "symlinks": 0,
+    "unchanged": 1,
+    "warnings": 1
+  },
+  "options": {
+    "args": "-acl",
+    "nodes": "2",
+    "plan": "/opt/fsmig/plan.json",
+    "run_id": "20261202-063026"
+  },
+  "notes": [
+    "n0 migr01: ok (0s, 1 attempt(s))",
+    "n1 migr02: ok (0s, 1 attempt(s))",
+    "final migr01: ok (0s, 1 attempt(s))"
+  ],
+  "warnings_list": [
+    {
+      "path": "n0:개발팀/run/app.pipe",
+      "kind": "warning",
+      "detail": "special file skipped (fifo/socket/device/junction)"
+    },
+    {
+      "path": "final:개발팀/run/app.pipe",
+      "kind": "warning",
+      "detail": "special file skipped (fifo/socket/device/junction)"
+    }
+  ],
+  "nodes": [
+    {
+      "label": "n0",
+      "host": "migr01",
+      "platform": "linux/amd64",
+      "status": "ok",
+      "elapsed_seconds": 0.230267546,
+      "attempts": 1,
+      "counters": {
+        "copied": 667,
+        "copied_bytes": 221893468,
+        "deleted": 0,
+        "dirs": 40,
+        "dirs_created": 39,
+        "errors": 0,
+        "excluded": 0,
+        "files": 667,
+        "hardlinked": 0,
+        "metadata_updated": 0,
+        "source_bytes": 221893468,
+        "special": 1,
+        "symlinks": 0,
+        "unchanged": 1,
+        "warnings": 1
+      }
+    },
+    {
+      "label": "n1",
+      "host": "migr02",
+      "platform": "linux/amd64",
+      "status": "ok",
+      "elapsed_seconds": 0.208223314,
+      "attempts": 1,
+      "counters": {
+        "copied": 711,
+        "copied_bytes": 201938717,
+        "deleted": 0,
+        "dirs": 33,
+        "dirs_created": 33,
+        "errors": 0,
+        "excluded": 0,
+        "files": 711,
+        "hardlinked": 0,
+        "metadata_updated": 0,
+        "source_bytes": 201938717,
+        "special": 0,
+        "symlinks": 0,
+        "unchanged": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "label": "final",
+      "host": "migr01",
+      "platform": "linux/amd64",
+      "status": "ok",
+      "elapsed_seconds": 0.023589906,
+      "attempts": 1,
+      "final_sync": true,
+      "counters": {
+        "copied": 0,
+        "copied_bytes": 0,
+        "deleted": 0,
+        "dirs": 73,
+        "dirs_created": 0,
+        "errors": 0,
+        "excluded": 0,
+        "files": 1378,
+        "hardlinked": 1,
+        "metadata_updated": 0,
+        "source_bytes": 423832185,
+        "special": 1,
+        "symlinks": 0,
+        "unchanged": 1378,
+        "warnings": 1
+      }
+    }
+  ]
+}

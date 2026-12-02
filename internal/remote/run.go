@@ -21,22 +21,23 @@ import (
 
 // Config describes one orchestrated run.
 type Config struct {
-	Hosts     []Host
-	PlanFile  string
-	Command   string   // copy | sync | verify
-	Args      []string // the command's own options (SRC/DST excluded)
-	Src, Dst  string
-	SSH       *SSH
-	BinDir    string
-	OutDir    string
-	Retries   int
-	RetryWait time.Duration
-	FinalSync bool
-	CheckOnly bool
-	Report    string
-	Progress  time.Duration
-	Stdout    io.Writer
-	RemoteDir string // working dir on hosts; relative = under the ssh user's home
+	Hosts       []Host
+	PlanFile    string
+	Command     string   // copy | sync | verify
+	Args        []string // the command's own options (SRC/DST excluded)
+	Src, Dst    string
+	SSH         *SSH
+	BinDir      string
+	OutDir      string
+	Retries     int
+	RetryWait   time.Duration
+	FinalSync   bool
+	CheckOnly   bool
+	Report      string
+	ReportTitle string
+	Progress    time.Duration
+	Stdout      io.Writer
+	RemoteDir   string // working dir on hosts; relative = under the ssh user's home
 }
 
 // Exit codes beyond the ones fsmig itself uses.
@@ -445,7 +446,7 @@ func exitCode(nodes []*node, final *node) int {
 func (r *runner) combine(nodes []*node, final *node, start time.Time) *engine.Summary {
 	host, _ := os.Hostname()
 	end := time.Now()
-	s := &engine.Summary{Tool: "fsmig", Version: engine.Version, Command: r.cfg.Command,
+	s := &engine.Summary{Tool: "fsmig", Title: r.cfg.ReportTitle, Version: engine.Version, Command: r.cfg.Command,
 		Host: fmt.Sprintf("%s (controller, %d nodes)", host, len(nodes)), Platform: "remote",
 		Source: r.cfg.Src, Target: r.cfg.Dst, Start: start, End: end, Seconds: end.Sub(start).Seconds(),
 		Counters: map[string]int64{}, Options: map[string]string{"nodes": fmt.Sprint(len(nodes)),
@@ -455,6 +456,19 @@ func (r *runner) combine(nodes []*node, final *node, start time.Time) *engine.Su
 		st := nodeStatus(n)
 		s.Notes = append(s.Notes, fmt.Sprintf("%s %s: %s (%s, %d attempt(s))", n.label, n.host.Target, st,
 			n.elapsed.Round(time.Second), n.attempts))
+		nr := engine.NodeResult{Label: n.label, Host: n.host.Target, Status: st, Seconds: n.elapsed.Seconds(),
+			Attempts: n.attempts, Final: !count}
+		if n.plat.OS != "" {
+			nr.Platform = n.plat.OS + "/" + n.plat.Arch
+		}
+		if n.sum != nil {
+			nr.Counters = n.sum.Counters
+			for _, w := range n.sum.Warnings {
+				w.Path = n.label + ":" + w.Path
+				s.Warnings = append(s.Warnings, w)
+			}
+		}
+		s.Nodes = append(s.Nodes, nr)
 		if st != "ok" && worst == "ok" || strings.HasPrefix(st, "failed") {
 			worst = st
 		}

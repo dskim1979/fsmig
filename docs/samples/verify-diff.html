@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="generator" content="fsmig 1.2.0">
+<title>1차 정합성 검증 — 차이 발견</title>
+<style>
+:root{--bg:#f6f6f3;--fg:#1c1c1a;--mut:#6b6b65;--card:#fff;--line:#e2e1dc;--soft:#efeee9;
+--acc:#2f6fb3;--acc2:#9bbbe0;--ok:#25734a;--okbg:#e7f4ec;--warn:#a1620b;--warnbg:#fbf1df;--bad:#b23a2a;--badbg:#fbe9e6}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mut:#9b9a94;--card:#1f1f1d;--line:#34332f;--soft:#2a2a27;
+--acc:#7fb0e6;--acc2:#3d5f86;--ok:#7cc79b;--okbg:#1c2d23;--warn:#e7b562;--warnbg:#2f2717;--bad:#ee8b78;--badbg:#341f1b}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",system-ui,sans-serif;margin:0;padding:28px 16px 48px}
+main{max-width:1080px;margin:auto}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:-.2px}
+h2{font-size:16px;margin:32px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:14px;margin:16px 0 8px;color:var(--mut);font-weight:600}
+.mut{color:var(--mut)}.small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-weight:600;color:var(--mut);font-size:12.5px;background:var(--soft)}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.path{font-family:ui-monospace,Consolas,"D2Coding",monospace;font-size:12.5px;word-break:break-all}
+.verdict{border-radius:10px;padding:16px 20px;margin:18px 0 6px;border:1px solid var(--line);border-left:6px solid var(--mut);background:var(--card)}
+.verdict.ok{border-left-color:var(--ok);background:var(--okbg)}.verdict.warn{border-left-color:var(--warn);background:var(--warnbg)}.verdict.bad{border-left-color:var(--bad);background:var(--badbg)}
+.verdict .t{font-size:19px;font-weight:700}.verdict.ok .t{color:var(--ok)}.verdict.warn .t{color:var(--warn)}.verdict.bad .t{color:var(--bad)}
+.verdict ul{margin:8px 0 0;padding-left:20px}.verdict li{margin:2px 0}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.badge.ok{color:var(--ok)}.badge.warn{color:var(--warn)}.badge.bad{color:var(--bad)}.badge.neutral{color:var(--mut)}
+.info{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px}
+.info dt{color:var(--mut)}.info dd{margin:0;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi .l{color:var(--mut);font-size:12.5px}.kpi .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0}
+.kpi .s{color:var(--mut);font-size:12px}.kpi.ok .v{color:var(--ok)}.kpi.warn .v{color:var(--warn)}.kpi.bad .v{color:var(--bad)}
+.kpi.bad{border-color:var(--bad)}
+.bar{position:relative;height:10px;background:var(--soft);border-radius:3px;min-width:80px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:3px}
+.bar.b2 i{background:var(--acc2)}.bar.bad i{background:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px;align-items:center}
+.tools input,.tools select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.tools input{flex:1;min-width:180px}
+.scroll{max-height:560px;overflow:auto}
+.scroll th{position:sticky;top:0}
+details summary{cursor:pointer;color:var(--acc);margin:6px 0}
+.legend{display:inline-flex;align-items:center;gap:4px;margin-right:12px}.legend i{width:10px;height:10px;border-radius:2px;display:inline-block;background:var(--acc)}.legend i.b2{background:var(--acc2)}
+footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:10px}
+@media print{body{background:#fff;padding:0;font-size:12px}.tools{display:none}.scroll{max-height:none;overflow:visible}
+.card,.kpi,.verdict,table tr{break-inside:avoid}h2{break-after:avoid}details{display:block}details>*{display:block}}
+</style></head><body><main>
+
+<header>
+<div class="mut small">fsmig 1.2.0 · 정합성 검증 (verify) 결과 보고서</div>
+<h1>1차 정합성 검증 — 차이 발견</h1>
+<div class="mut">/mnt/old_nas/dept → /mnt/new_nas/dept</div>
+</header>
+
+<section class="verdict bad">
+<div class="t">차이 발견 — 10건</div>
+<div class="mut small">종료 코드 2 (차이 발견) · 상태 값 "differences found"</div>
+<ul><li>sync 를 실행해 대상을 원본에 맞춘 뒤 verify 를 다시 실행하세요.</li><li>&#39;내용&#39; 차이는 크기·시각이 같아 일반 sync가 건너뜁니다. sync -checksum 으로 고치세요.</li><li>&#39;대상에만 있음&#39;은 원본에서 지워진 항목입니다. 지우려면 sync -delete 를, 보고하지 않으려면 verify -noextra 를 쓰세요.</li></ul>
+</section>
+
+<h2>작업 정보</h2>
+<div class="card"><dl class="info"><dt>작업</dt><dd>정합성 검증 (verify)</dd><dt>원본</dt><dd>/mnt/old_nas/dept</dd><dt>대상</dt><dd>/mnt/new_nas/dept</dd><dt>시작</dt><dd>2026-12-02 06:30:25</dd><dt>종료</dt><dd>2026-12-02 06:30:25</dd><dt>소요 시간</dt><dd>1초 미만</dd><dt>실행 호스트</dt><dd>fileserver01 (linux/amd64)</dd><dt>fsmig 버전</dt><dd>1.2.0</dd></dl></div>
+
+<h2>핵심 지표</h2>
+<div class="grid"><div class="kpi bad"><div class="l">일치율</div><div class="v">99.4%</div><div class="s">1,442 / 1,451 항목</div></div><div class="kpi bad"><div class="l">불일치</div><div class="v">6</div></div><div class="kpi bad"><div class="l">대상에 없음</div><div class="v">3</div></div><div class="kpi bad"><div class="l">대상에만 있음</div><div class="v">1</div></div><div class="kpi "><div class="l">내용 비교</div><div class="v">404.2 MiB</div><div class="s">2.5 GiB/s</div></div><div class="kpi "><div class="l">오류</div><div class="v">0</div></div><div class="kpi warn"><div class="l">경고</div><div class="v">1</div></div></div>
+
+
+
+
+
+
+
+
+<h2>차이 목록 — 10건</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">구분별</h3><table><tr><td>불일치</td><td class="n">6</td><td class="n">60.0%</td><td style="width:40%"><div class="bar bad"><i style="width:60.0%"></i></div></td></tr><tr><td>대상에 없음</td><td class="n">3</td><td class="n">30.0%</td><td style="width:40%"><div class="bar bad"><i style="width:30.0%"></i></div></td></tr><tr><td>대상에만 있음</td><td class="n">1</td><td class="n">10.0%</td><td style="width:40%"><div class="bar bad"><i style="width:10.0%"></i></div></td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">원인별 <span class="mut small">(한 항목에 원인이 여럿일 수 있음)</span></h3><table><tr><td>수정 시각</td><td class="n">4</td><td class="n">40.0%</td><td style="width:40%"><div class="bar bad"><i style="width:40.0%"></i></div></td></tr><tr><td>대상에 없음</td><td class="n">3</td><td class="n">30.0%</td><td style="width:40%"><div class="bar bad"><i style="width:30.0%"></i></div></td></tr><tr><td>내용</td><td class="n">1</td><td class="n">10.0%</td><td style="width:40%"><div class="bar bad"><i style="width:10.0%"></i></div></td></tr><tr><td>대상에만 있음</td><td class="n">1</td><td class="n">10.0%</td><td style="width:40%"><div class="bar bad"><i style="width:10.0%"></i></div></td></tr><tr><td>권한(mode)</td><td class="n">1</td><td class="n">10.0%</td><td style="width:40%"><div class="bar bad"><i style="width:10.0%"></i></div></td></tr><tr><td>크기</td><td class="n">1</td><td class="n">10.0%</td><td style="width:40%"><div class="bar bad"><i style="width:10.0%"></i></div></td></tr></table></div>
+</div>
+<div class="card" style="margin-top:12px">
+<div class="tools"><select data-filter="diffs" data-col="0"><option value="">구분: 전체</option><option>불일치</option><option>대상에 없음</option><option>대상에만 있음</option></select>
+<input type="search" data-search="diffs" placeholder="경로·내용 검색"><span class="mut small" data-count="diffs"></span></div>
+<div class="scroll"><table id="diffs"><thead><tr><th>구분</th><th>경로</th><th>내용</th></tr></thead><tbody>
+<tr><td style="white-space:nowrap">불일치</td><td class="path">영업팀/2025/견적서</td><td>수정 시각 다름<div class="mut small">mtime</div></td></tr>
+<tr><td style="white-space:nowrap">불일치</td><td class="path">공용/문서</td><td>수정 시각 다름<div class="mut small">mtime</div></td></tr>
+<tr><td style="white-space:nowrap">불일치</td><td class="path">영업팀/2024/견적서/견적서_005.xlsx</td><td>내용 다름<div class="mut small">data</div></td></tr>
+<tr><td style="white-space:nowrap">대상에만 있음</td><td class="path">공용/문서/옛날_메모.txt</td><td>원본에는 없고 대상에만 있습니다<div class="mut small">only in target</div></td></tr>
+<tr><td style="white-space:nowrap">불일치</td><td class="path">공용/문서/3</td><td>수정 시각 다름<div class="mut small">mtime</div></td></tr>
+<tr><td style="white-space:nowrap">대상에 없음</td><td class="path">영업팀/2025/견적서/견적서_신규.xlsx</td><td>대상에 없는 파일입니다<div class="mut small">file not in target</div></td></tr>
+<tr><td style="white-space:nowrap">불일치</td><td class="path">개발팀/src/모듈2/file_2.go</td><td>크기 (원본 878 B, 대상 874 B), 수정 시각 다름<div class="mut small">size(878!=874),mtime</div></td></tr>
+<tr><td style="white-space:nowrap">불일치</td><td class="path">개발팀/src/모듈1/file_1.go</td><td>권한(mode) 다름<div class="mut small">mode</div></td></tr>
+<tr><td style="white-space:nowrap">대상에 없음</td><td class="path">공용/문서/3/회의록_63.docx</td><td>대상에 없는 파일입니다<div class="mut small">file not in target</div></td></tr>
+<tr><td style="white-space:nowrap">대상에 없음</td><td class="path">인사팀/급여(잠김)/연봉표.xlsx</td><td>대상에 없는 파일입니다<div class="mut small">file not in target</div></td></tr>
+</tbody></table></div></div>
+
+
+
+
+
+<h2>경고 — 1건</h2>
+<details class="card"><summary>경고 목록 펼치기</summary>
+<div class="scroll"><table><thead><tr><th>경로</th><th>내용</th></tr></thead><tbody>
+<tr><td class="path">개발팀/run/app.pipe</td><td>특수 파일(FIFO·소켓·장치)이라 복사하지 않았습니다<div class="mut small">special file (fifo/socket/device) not copied by fsmig</div></td></tr>
+</tbody></table></div></details>
+
+
+
+
+<h2>상세 집계와 실행 옵션</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">전체 집계</h3><table><tr><td>파일</td><td class="n">1,378</td></tr><tr><td>디렉터리</td><td class="n">73</td></tr><tr><td>심볼릭 링크</td><td class="n">0</td></tr><tr><td>특수 파일 (FIFO·소켓·장치)</td><td class="n">1</td></tr><tr><td>원본 파일 용량</td><td class="n">404.2 MiB (423,832,185 B)</td></tr><tr><td>제외됨 (-exclude)</td><td class="n">0</td></tr><tr><td>일치</td><td class="n">1,442</td></tr><tr><td>불일치</td><td class="n">6</td></tr><tr><td>대상에 없음</td><td class="n">3</td></tr><tr><td>대상에만 있음</td><td class="n">1</td></tr><tr><td>내용 비교한 용량</td><td class="n">404.2 MiB (423,790,567 B)</td></tr><tr><td>오류</td><td class="n">0</td></tr><tr><td>경고</td><td class="n">1</td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">실행 옵션</h3><table><tr><td>동시 작업 수 (-parallel)</td><td>16</td></tr><tr><td>제외 패턴 (-exclude)</td><td>없음</td></tr><tr><td>ACL·확장 속성 (-acl)</td><td>예</td></tr><tr><td>대체 데이터 스트림 (-ads)</td><td>아니오</td></tr><tr><td>소유자 유지·비교</td><td>예</td></tr><tr><td>권한 무시 (-noperm)</td><td>아니오</td></tr><tr><td>원본에 없는 대상 삭제 (-delete)</td><td>아니오</td></tr><tr><td>메타데이터만 (-nodata)</td><td>아니오</td></tr><tr><td>내용 비교 후 재복사 (-checksum)</td><td>아니오</td></tr><tr><td>내용 비교 (-data)</td><td>예</td></tr><tr><td>시험 실행 (-dry-run)</td><td>아니오</td></tr><tr><td>수정 시각 허용 오차</td><td>없음 (정확히 같아야 함)</td></tr><tr><td>대역폭 제한 (-bwlimit)</td><td>제한 없음</td></tr></table></div>
+</div>
+
+<footer>fsmig 1.2.0로 생성 · 보고서 작성 2026-12-02 06:30:25 · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (fsmig report 로 다시 HTML 변환 가능)</footer>
+</main>
+<script>
+(function(){
+  function apply(id){
+    var t=document.getElementById(id); if(!t) return;
+    var sel=document.querySelector('[data-filter="'+id+'"]'), q=document.querySelector('[data-search="'+id+'"]');
+    var cnt=document.querySelector('[data-count="'+id+'"]');
+    var kv=sel?sel.value:'', qv=q?q.value.toLowerCase():'', shown=0, rows=t.tBodies[0].rows;
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i], ok=(!kv||r.cells[0].textContent===kv)&&(!qv||r.textContent.toLowerCase().indexOf(qv)>=0);
+      r.style.display=ok?'':'none'; if(ok) shown++;
+    }
+    if(cnt) cnt.textContent=shown+' / '+rows.length+'건 표시';
+  }
+  ['diffs','errors'].forEach(function(id){
+    var sel=document.querySelector('[data-filter="'+id+'"]'), q=document.querySelector('[data-search="'+id+'"]');
+    if(sel) sel.addEventListener('change',function(){apply(id)});
+    if(q) q.addEventListener('input',function(){apply(id)});
+    apply(id);
+  });
+})();
+</script>
+</body></html>

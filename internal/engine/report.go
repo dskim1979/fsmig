@@ -3,7 +3,6 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"io"
 	"os"
 	"runtime"
@@ -11,11 +10,12 @@ import (
 	"time"
 )
 
-var Version = "1.1.1"
+var Version = "1.2.0"
 
 // Summary is the machine-readable result of a run.
 type Summary struct {
 	Tool      string            `json:"tool"`
+	Title     string            `json:"title,omitempty"`
 	Version   string            `json:"version"`
 	Command   string            `json:"command"`
 	Host      string            `json:"host"`
@@ -32,13 +32,27 @@ type Summary struct {
 	Scan      *ScanResult       `json:"scan,omitempty"`
 	Diffs     []Record          `json:"differences,omitempty"`
 	Errors    []Record          `json:"errors,omitempty"`
+	Warnings  []Record          `json:"warnings_list,omitempty"`
+	Nodes     []NodeResult      `json:"nodes,omitempty"`
 	Truncated bool              `json:"records_truncated,omitempty"`
+}
+
+// NodeResult is one host's part of a remote (multi-node) run.
+type NodeResult struct {
+	Label    string           `json:"label"`
+	Host     string           `json:"host"`
+	Platform string           `json:"platform,omitempty"`
+	Status   string           `json:"status"`
+	Seconds  float64          `json:"elapsed_seconds"`
+	Attempts int              `json:"attempts"`
+	Final    bool             `json:"final_sync,omitempty"`
+	Counters map[string]int64 `json:"counters,omitempty"`
 }
 
 func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes []string, start time.Time, runErr error) *Summary {
 	host, _ := os.Hostname()
 	end := time.Now()
-	s := &Summary{Tool: "fsmig", Version: Version, Command: opt.Command, Host: host,
+	s := &Summary{Tool: "fsmig", Title: opt.ReportTitle, Version: Version, Command: opt.Command, Host: host,
 		Platform: runtime.GOOS + "/" + runtime.GOARCH, Source: opt.Src, Target: opt.Dst,
 		Start: start, End: end, Seconds: end.Sub(start).Seconds(), Scan: scan, Notes: notes}
 	c := map[string]int64{
@@ -73,7 +87,7 @@ func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes 
 		"parallel": fmt.Sprint(opt.Parallel), "exclude": strings.Join(opt.Excludes, " "),
 		"acl": fmt.Sprint(opt.ACL), "ads": fmt.Sprint(opt.ADS), "owner": fmt.Sprint(opt.Owner),
 		"noperm": fmt.Sprint(opt.NoPerm), "delete": fmt.Sprint(opt.Delete), "nodata": fmt.Sprint(opt.NoData),
-		"dry_run": fmt.Sprint(opt.DryRun), "data": fmt.Sprint(opt.Data),
+		"dry_run": fmt.Sprint(opt.DryRun), "data": fmt.Sprint(opt.Data), "checksum": fmt.Sprint(opt.Checksum),
 		"mtime_window": opt.Window.String(), "bwlimit": humanBytes(opt.BWLimit) + "/s",
 	}
 	if opt.IDMap != nil {
@@ -85,7 +99,8 @@ func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes 
 	log.mu.Lock()
 	s.Diffs = append([]Record(nil), log.diffs...)
 	s.Errors = append([]Record(nil), log.errs...)
-	s.Truncated = log.errsTrunc || log.diffTrunc
+	s.Warnings = append([]Record(nil), log.warns...)
+	s.Truncated = log.errsTrunc || log.diffTrunc || log.warnTrunc
 	log.mu.Unlock()
 
 	switch {
@@ -168,72 +183,38 @@ func (s *Summary) Print(w io.Writer) {
 	}
 }
 
+// WriteReport writes the summary as HTML (.html/.htm, in Korean) or JSON.
 func (s *Summary) WriteReport(path string) error {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	if strings.HasSuffix(strings.ToLower(path), ".html") || strings.HasSuffix(strings.ToLower(path), ".htm") {
-		return reportTmpl.Execute(f, s)
+	lp := strings.ToLower(path)
+	if strings.HasSuffix(lp, ".html") || strings.HasSuffix(lp, ".htm") {
+		err = reportTmpl.Execute(f, buildView(s, time.Now()))
+	} else {
+		enc := json.NewEncoder(f)
+		enc.SetIndent("", "  ")
+		err = enc.Encode(s)
 	}
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	return enc.Encode(s)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
-var reportTmpl = template.Must(template.New("r").Funcs(template.FuncMap{
-	"bytes":  humanBytes,
-	"commas": commas,
-	"pct": func(part, total int64) string {
-		if total == 0 {
-			return "0"
-		}
-		return fmt.Sprintf("%.1f", float64(part)*100/float64(total))
-	},
-}).Parse(`<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>fsmig {{.Command}} report</title>
-<style>
-:root{--bg:#f7f7f5;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--line:#e3e2dd;--acc:#2f6fb3;--bad:#b3412f;--ok:#2e7d4f}
-@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mut:#9a9993;--card:#1f1f1d;--line:#33332f;--acc:#7fb0e6;--bad:#e88a78;--ok:#7cc79b}}
-body{background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;margin:0;padding:24px 16px}
-main{max-width:1000px;margin:auto}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 8px}
-.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto}
-table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}.bar{background:var(--acc);height:8px;border-radius:2px;min-width:1px}
-.st{font-weight:600}.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.kpi b{display:block;font-size:18px}
-</style></head><body><main>
-<h1>fsmig {{.Command}} <span class="st {{if eq .Status "ok"}}ok{{else}}bad{{end}}">{{.Status}}</span></h1>
-<div class="mut">{{.Source}}{{if .Target}} → {{.Target}}{{end}}<br>{{.Start.Format "2006-01-02 15:04:05"}} · {{printf "%.1f" .Seconds}}s · {{.Host}} ({{.Platform}}) · v{{.Version}}</div>
-<h2>요약</h2><div class="grid">
-{{range $k, $v := .Counters}}<div class="card kpi"><span class="mut">{{$k}}</span><b>{{if or (eq $k "source_bytes") (eq $k "copied_bytes") (eq $k "data_bytes_compared")}}{{bytes $v}}{{else}}{{commas $v}}{{end}}</b></div>{{end}}
-</div>
-{{with .Scan}}{{$tot := index $.Counters "files"}}
-<h2>파일 크기 분포</h2><div class="card"><table><tr><th>크기</th><th class="n">파일 수</th><th class="n">용량</th><th>비율</th></tr>
-{{range .SizeHistogram}}<tr><td>{{.Label}}</td><td class="n">{{commas .Files}}</td><td class="n">{{bytes .Bytes}}</td><td style="width:40%"><div class="bar" style="width:{{pct .Files $tot}}%"></div></td></tr>{{end}}</table></div>
-<h2>최종 수정 시각 분포</h2><div class="card"><table><tr><th>수정</th><th class="n">파일 수</th><th class="n">용량</th><th>비율</th></tr>
-{{range .AgeHistogram}}<tr><td>{{.Label}}</td><td class="n">{{commas .Files}}</td><td class="n">{{bytes .Bytes}}</td><td style="width:40%"><div class="bar" style="width:{{pct .Files $tot}}%"></div></td></tr>{{end}}</table></div>
-<h2>최상위 디렉터리</h2><div class="card"><table><tr><th>이름</th><th class="n">파일 수</th><th class="n">용량</th></tr>
-{{range .TopDirs}}<tr><td>{{.Name}}</td><td class="n">{{commas .Files}}</td><td class="n">{{bytes .Bytes}}</td></tr>{{end}}</table></div>
-<h2>확장자</h2><div class="card"><table><tr><th>확장자</th><th class="n">파일 수</th><th class="n">용량</th></tr>
-{{range .TopExt}}<tr><td>{{.Name}}</td><td class="n">{{commas .Files}}</td><td class="n">{{bytes .Bytes}}</td></tr>{{end}}</table></div>
-{{if .TopOwners}}<h2>소유자</h2><div class="card"><table><tr><th>소유자</th><th class="n">파일 수</th><th class="n">용량</th></tr>
-{{range .TopOwners}}<tr><td>{{.Name}}</td><td class="n">{{commas .Files}}</td><td class="n">{{bytes .Bytes}}</td></tr>{{end}}</table></div>{{end}}
-<h2>가장 큰 파일</h2><div class="card"><table><tr><th>경로</th><th class="n">크기</th></tr>
-{{range .TopFiles}}<tr><td>{{.Name}}</td><td class="n">{{bytes .Bytes}}</td></tr>{{end}}</table></div>
-{{with .Plan}}<h2>분산 계획 ({{.Nodes}}개 노드, 깊이 {{.Depth}})</h2><div class="card"><table><tr><th>노드</th><th class="n">단위</th><th class="n">파일 수</th><th class="n">용량</th></tr>
-{{range .Load}}<tr><td>{{.Node}}</td><td class="n">{{.Units}}</td><td class="n">{{commas .Files}}</td><td class="n">{{bytes .Bytes}}</td></tr>{{end}}</table></div>{{end}}
-<p class="mut">Windows/SMB 이전 준비: 대소문자 충돌 {{commas .CaseCollide}} · 비호환 이름 {{commas .BadNames}}</p>
-<p class="mut">최대 깊이 {{.MaxDepth}} · 최장 경로 {{.LongestPath}}자 · 하드링크 {{commas .Hardlinked}} · sparse {{commas .Sparse}} · 빈 파일 {{commas .EmptyFiles}}</p>
-{{end}}
-{{if .Diffs}}<h2>차이점 ({{len .Diffs}})</h2><div class="card"><table><tr><th>구분</th><th>경로</th><th>내용</th></tr>
-{{range .Diffs}}<tr><td>{{.Kind}}</td><td>{{.Path}}</td><td>{{.Detail}}</td></tr>{{end}}</table></div>{{end}}
-{{if .Errors}}<h2>오류 ({{len .Errors}})</h2><div class="card"><table><tr><th>경로</th><th>내용</th></tr>
-{{range .Errors}}<tr><td>{{.Path}}</td><td>{{.Detail}}</td></tr>{{end}}</table></div>{{end}}
-{{if .Truncated}}<p class="mut">기록이 많아 일부만 표시했습니다. 전체 내용은 로그 파일을 확인하세요.</p>{{end}}
-{{if .Notes}}<h2>참고</h2><div class="card">{{range .Notes}}<div>{{.}}</div>{{end}}</div>{{end}}
-<h2>옵션</h2><div class="card"><table>{{range $k, $v := .Options}}<tr><td>{{$k}}</td><td>{{$v}}</td></tr>{{end}}</table></div>
-</main></body></html>
-`))
+// LoadSummary reads a JSON report written by -report FILE.json.
+func LoadSummary(path string) (*Summary, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	s := &Summary{}
+	if err := json.Unmarshal(b, s); err != nil {
+		return nil, fmt.Errorf("%s: not an fsmig JSON report: %w", path, err)
+	}
+	if s.Tool != "fsmig" || s.Command == "" {
+		return nil, fmt.Errorf("%s: not an fsmig JSON report", path)
+	}
+	return s, nil
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="generator" content="fsmig 1.2.0">
+<title>영업·개발·디자인 공유 이관 — 사전 조사</title>
+<style>
+:root{--bg:#f6f6f3;--fg:#1c1c1a;--mut:#6b6b65;--card:#fff;--line:#e2e1dc;--soft:#efeee9;
+--acc:#2f6fb3;--acc2:#9bbbe0;--ok:#25734a;--okbg:#e7f4ec;--warn:#a1620b;--warnbg:#fbf1df;--bad:#b23a2a;--badbg:#fbe9e6}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mut:#9b9a94;--card:#1f1f1d;--line:#34332f;--soft:#2a2a27;
+--acc:#7fb0e6;--acc2:#3d5f86;--ok:#7cc79b;--okbg:#1c2d23;--warn:#e7b562;--warnbg:#2f2717;--bad:#ee8b78;--badbg:#341f1b}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",system-ui,sans-serif;margin:0;padding:28px 16px 48px}
+main{max-width:1080px;margin:auto}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:-.2px}
+h2{font-size:16px;margin:32px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:14px;margin:16px 0 8px;color:var(--mut);font-weight:600}
+.mut{color:var(--mut)}.small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-weight:600;color:var(--mut);font-size:12.5px;background:var(--soft)}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.path{font-family:ui-monospace,Consolas,"D2Coding",monospace;font-size:12.5px;word-break:break-all}
+.verdict{border-radius:10px;padding:16px 20px;margin:18px 0 6px;border:1px solid var(--line);border-left:6px solid var(--mut);background:var(--card)}
+.verdict.ok{border-left-color:var(--ok);background:var(--okbg)}.verdict.warn{border-left-color:var(--warn);background:var(--warnbg)}.verdict.bad{border-left-color:var(--bad);background:var(--badbg)}
+.verdict .t{font-size:19px;font-weight:700}.verdict.ok .t{color:var(--ok)}.verdict.warn .t{color:var(--warn)}.verdict.bad .t{color:var(--bad)}
+.verdict ul{margin:8px 0 0;padding-left:20px}.verdict li{margin:2px 0}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.badge.ok{color:var(--ok)}.badge.warn{color:var(--warn)}.badge.bad{color:var(--bad)}.badge.neutral{color:var(--mut)}
+.info{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px}
+.info dt{color:var(--mut)}.info dd{margin:0;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi .l{color:var(--mut);font-size:12.5px}.kpi .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0}
+.kpi .s{color:var(--mut);font-size:12px}.kpi.ok .v{color:var(--ok)}.kpi.warn .v{color:var(--warn)}.kpi.bad .v{color:var(--bad)}
+.kpi.bad{border-color:var(--bad)}
+.bar{position:relative;height:10px;background:var(--soft);border-radius:3px;min-width:80px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:3px}
+.bar.b2 i{background:var(--acc2)}.bar.bad i{background:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px;align-items:center}
+.tools input,.tools select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.tools input{flex:1;min-width:180px}
+.scroll{max-height:560px;overflow:auto}
+.scroll th{position:sticky;top:0}
+details summary{cursor:pointer;color:var(--acc);margin:6px 0}
+.legend{display:inline-flex;align-items:center;gap:4px;margin-right:12px}.legend i{width:10px;height:10px;border-radius:2px;display:inline-block;background:var(--acc)}.legend i.b2{background:var(--acc2)}
+footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:10px}
+@media print{body{background:#fff;padding:0;font-size:12px}.tools{display:none}.scroll{max-height:none;overflow:visible}
+.card,.kpi,.verdict,table tr{break-inside:avoid}h2{break-after:avoid}details{display:block}details>*{display:block}}
+</style></head><body><main>
+
+<header>
+<div class="mut small">fsmig 1.2.0 · 사전 조사 (scan) 결과 보고서</div>
+<h1>영업·개발·디자인 공유 이관 — 사전 조사</h1>
+<div class="mut">/mnt/old_nas/dept</div>
+</header>
+
+<section class="verdict ok">
+<div class="t">사전 조사 완료</div>
+<div class="mut small">종료 코드 0 (정상) · 상태 값 "ok"</div>
+<ul><li>아래 &#39;이관 준비 점검&#39;에서 주의 항목을 확인한 뒤 copy를 계획하세요.</li></ul>
+</section>
+
+<h2>작업 정보</h2>
+<div class="card"><dl class="info"><dt>작업</dt><dd>사전 조사 (scan)</dd><dt>원본</dt><dd>/mnt/old_nas/dept</dd><dt>시작</dt><dd>2026-12-02 06:30:24</dd><dt>종료</dt><dd>2026-12-02 06:30:24</dd><dt>소요 시간</dt><dd>1초 미만</dd><dt>실행 호스트</dt><dd>fileserver01 (linux/amd64)</dd><dt>fsmig 버전</dt><dd>1.2.0</dd></dl></div>
+
+<h2>핵심 지표</h2>
+<div class="grid"><div class="kpi "><div class="l">파일</div><div class="v">1,377</div><div class="s">총 404.2 MiB</div></div><div class="kpi "><div class="l">디렉터리</div><div class="v">73</div></div><div class="kpi "><div class="l">평균 파일 크기</div><div class="v">300.6 KiB</div></div><div class="kpi "><div class="l">1년 넘게 안 바뀐 데이터</div><div class="v">66.7%</div><div class="s">269.7 MiB</div></div><div class="kpi "><div class="l">조사 속도 (항목/초)</div><div class="v">207,928</div><div class="s">1초 미만</div></div><div class="kpi "><div class="l">오류</div><div class="v">0</div><div class="s">읽지 못한 항목</div></div></div>
+
+
+
+
+<h2>이관 준비 점검</h2>
+<div class="card"><table><tr><th>항목</th><th class="n">값</th><th>판정</th><th>설명</th></tr>
+<tr><td>읽기 오류</td><td class="n">0</td><td><span class="badge ok">양호</span></td><td>모든 항목을 읽었습니다.</td></tr><tr><td>대소문자만 다른 이름</td><td class="n">1</td><td><span class="badge warn">주의</span></td><td>Windows·SMB·macOS 대상에서는 둘 중 하나만 남습니다. 대상이 Unix(NFS)면 문제없습니다.</td></tr><tr><td>Windows 비호환 이름</td><td class="n">3</td><td><span class="badge warn">주의</span></td><td>Windows·SMB 대상에서는 복사에 실패합니다. 아래 이름 점검 목록을 보고 이름을 바꾸세요.</td></tr><tr><td>최장 경로</td><td class="n">366자</td><td><span class="badge warn">주의</span></td><td>Windows 기본 경로 한도(260자)를 넘습니다. 대상이 Windows면 긴 경로 지원을 켜야 합니다.</td></tr><tr><td>최대 디렉터리 깊이</td><td class="n">5</td><td><span class="badge ok">양호</span></td><td></td></tr><tr><td>특수 파일 (FIFO·소켓·장치)</td><td class="n">1</td><td><span class="badge warn">주의</span></td><td>fsmig는 특수 파일을 복사하지 않고 경고로 남깁니다. 필요하면 대상에서 다시 만드세요.</td></tr><tr><td>sparse 파일</td><td class="n">1</td><td><span class="badge warn">주의</span></td><td>대상에서는 논리 크기만큼 공간을 차지할 수 있습니다. 대상 용량을 여유 있게 잡으세요.</td></tr><tr><td>하드링크된 파일</td><td class="n">2</td><td><span class="badge ok">양호</span></td><td>copy가 같은 실행 안에서 하드링크를 유지합니다.</td></tr><tr><td>빈 파일</td><td class="n">1</td><td><span class="badge ok">양호</span></td><td>그대로 복사됩니다.</td></tr>
+</table></div>
+
+
+
+<h2>데이터 분포</h2>
+<div class="mut small" style="margin-bottom:8px"><span class="legend"><i></i>파일 수 비율</span><span class="legend"><i class="b2"></i>용량 비율</span></div>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">파일 크기별</h3><table><tr><th>크기</th><th class="n">파일 수</th><th class="n">용량</th><th style="width:34%">비율</th></tr>
+<tr><td>0 B (빈 파일)</td><td class="n">1</td><td class="n">0 B</td><td><div class="bar"><i style="width:0.5%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:0.0%"></i></div></td></tr><tr><td>8 KiB 미만</td><td class="n">398</td><td class="n">1.6 MiB</td><td><div class="bar"><i style="width:28.9%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:0.5%"></i></div></td></tr><tr><td>8 ~ 64 KiB</td><td class="n">700</td><td class="n">22.4 MiB</td><td><div class="bar"><i style="width:50.8%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:5.5%"></i></div></td></tr><tr><td>64 KiB ~ 1 MiB</td><td class="n">220</td><td class="n">63.7 MiB</td><td><div class="bar"><i style="width:16.0%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:15.7%"></i></div></td></tr><tr><td>1 ~ 10 MiB</td><td class="n">55</td><td class="n">212.4 MiB</td><td><div class="bar"><i style="width:4.0%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:52.6%"></i></div></td></tr><tr><td>10 ~ 100 MiB</td><td class="n">3</td><td class="n">104.1 MiB</td><td><div class="bar"><i style="width:0.5%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:25.7%"></i></div></td></tr><tr><td>100 MiB ~ 1 GiB</td><td class="n">0</td><td class="n">0 B</td><td><div class="bar"><i style="width:0.0%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:0.0%"></i></div></td></tr><tr><td>1 ~ 10 GiB</td><td class="n">0</td><td class="n">0 B</td><td><div class="bar"><i style="width:0.0%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:0.0%"></i></div></td></tr><tr><td>10 GiB 이상</td><td class="n">0</td><td class="n">0 B</td><td><div class="bar"><i style="width:0.0%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:0.0%"></i></div></td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">마지막 수정 시점별</h3><table><tr><th>수정</th><th class="n">파일 수</th><th class="n">용량</th><th style="width:34%">비율</th></tr>
+<tr><td>1일 이내</td><td class="n">15</td><td class="n">64.1 MiB</td><td><div class="bar"><i style="width:1.1%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:15.9%"></i></div></td></tr><tr><td>1 ~ 30일</td><td class="n">153</td><td class="n">782.8 KiB</td><td><div class="bar"><i style="width:11.1%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:0.5%"></i></div></td></tr><tr><td>1 ~ 6개월</td><td class="n">308</td><td class="n">19.5 MiB</td><td><div class="bar"><i style="width:22.4%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:4.8%"></i></div></td></tr><tr><td>6 ~ 12개월</td><td class="n">76</td><td class="n">50.2 MiB</td><td><div class="bar"><i style="width:5.5%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:12.4%"></i></div></td></tr><tr><td>1 ~ 2년</td><td class="n">141</td><td class="n">116.4 MiB</td><td><div class="bar"><i style="width:10.2%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:28.8%"></i></div></td></tr><tr><td>2 ~ 5년</td><td class="n">345</td><td class="n">119.8 MiB</td><td><div class="bar"><i style="width:25.1%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:29.6%"></i></div></td></tr><tr><td>5년 초과</td><td class="n">339</td><td class="n">33.5 MiB</td><td><div class="bar"><i style="width:24.6%"></i></div><div class="bar b2" style="margin-top:3px"><i style="width:8.3%"></i></div></td></tr></table></div>
+</div>
+<h2>용량이 큰 디렉터리 (최상위)</h2>
+<div class="card"><table><tr><th>디렉터리</th><th class="n">파일 수</th><th class="n">용량</th><th class="n">비율</th><th style="width:28%"></th></tr>
+<tr><td class="path">개발팀</td><td class="n">426</td><td class="n">158.8 MiB</td><td class="n">39.3%</td><td><div class="bar b2"><i style="width:39.3%"></i></div></td></tr><tr><td class="path">디자인팀</td><td class="n">60</td><td class="n">132.2 MiB</td><td class="n">32.7%</td><td><div class="bar b2"><i style="width:32.7%"></i></div></td></tr><tr><td class="path">공용</td><td class="n">610</td><td class="n">58.7 MiB</td><td class="n">14.5%</td><td><div class="bar b2"><i style="width:14.5%"></i></div></td></tr><tr><td class="path">영업팀</td><td class="n">240</td><td class="n">52.8 MiB</td><td class="n">13.1%</td><td><div class="bar b2"><i style="width:13.1%"></i></div></td></tr><tr><td class="path">인사팀</td><td class="n">41</td><td class="n">1.7 MiB</td><td class="n">0.4%</td><td><div class="bar b2"><i style="width:0.5%"></i></div></td></tr></table></div>
+<div class="two" style="margin-top:12px">
+<div class="card"><h3 style="margin-top:0">확장자별</h3><table><tr><th>확장자</th><th class="n">파일 수</th><th class="n">용량</th></tr>
+<tr><td>.psd</td><td class="n">30</td><td class="n">119.4 MiB</td></tr><tr><td>.gz</td><td class="n">25</td><td class="n">93.0 MiB</td></tr><tr><td>.img</td><td class="n">1</td><td class="n">64.0 MiB</td></tr><tr><td>.pdf</td><td class="n">121</td><td class="n">44.6 MiB</td></tr><tr><td>.mp4</td><td class="n">2</td><td class="n">40.1 MiB</td></tr><tr><td>.docx</td><td class="n">601</td><td class="n">18.5 MiB</td></tr><tr><td>.png</td><td class="n">30</td><td class="n">12.7 MiB</td></tr><tr><td>.xlsx</td><td class="n">161</td><td class="n">10.1 MiB</td></tr><tr><td>.go</td><td class="n">400</td><td class="n">1.8 MiB</td></tr><tr><td>.txt</td><td class="n">5</td><td class="n">8 B</td></tr><tr><td>.</td><td class="n">1</td><td class="n">2 B</td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">소유자별</h3><table><tr><th>소유자</th><th class="n">파일 수</th><th class="n">용량</th></tr>
+<tr><td>fileadm (1000)</td><td class="n">1,377</td><td class="n">404.2 MiB</td></tr></table></div>
+</div>
+<h2>가장 큰 파일</h2>
+<div class="card"><table><tr><th>경로</th><th class="n">크기</th></tr>
+<tr><td class="path">개발팀/vm/disk.img</td><td class="n">64.0 MiB</td></tr><tr><td class="path">공용/교육자료/신입사원_교육.mp4</td><td class="n">22.9 MiB</td></tr><tr><td class="path">공용/교육자료/보안교육_2025.mp4</td><td class="n">17.2 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_29.psd</td><td class="n">6.1 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-24.tar.gz</td><td class="n">6.0 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_28.psd</td><td class="n">5.9 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-23.tar.gz</td><td class="n">5.8 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_27.psd</td><td class="n">5.8 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_26.psd</td><td class="n">5.6 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-22.tar.gz</td><td class="n">5.6 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_25.psd</td><td class="n">5.5 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-21.tar.gz</td><td class="n">5.4 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_24.psd</td><td class="n">5.3 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-20.tar.gz</td><td class="n">5.2 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_23.psd</td><td class="n">5.2 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_22.psd</td><td class="n">5.1 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-19.tar.gz</td><td class="n">5.1 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_21.psd</td><td class="n">4.9 MiB</td></tr><tr><td class="path">개발팀/빌드산출물/release-18.tar.gz</td><td class="n">4.9 MiB</td></tr><tr><td class="path">디자인팀/원본/시안_20.psd</td><td class="n">4.8 MiB</td></tr></table></div>
+<h2>분산 계획 — 노드 2개, 깊이 1</h2>
+<div class="card"><table><tr><th>노드</th><th class="n">작업 단위</th><th class="n">파일 수</th><th class="n">용량</th></tr>
+<tr><td>n0</td><td class="n">2</td><td class="n">706</td><td class="n">211.6 MiB</td></tr><tr><td>n1</td><td class="n">3</td><td class="n">744</td><td class="n">192.6 MiB</td></tr></table></div>
+
+
+
+<h2>이름 점검 목록 — 4건</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">구분별</h3><table><tr><td>Windows 비호환 이름</td><td class="n">3</td><td class="n">75.0%</td><td style="width:40%"><div class="bar bad"><i style="width:75.0%"></i></div></td></tr><tr><td>대소문자 충돌</td><td class="n">1</td><td class="n">25.0%</td><td style="width:40%"><div class="bar bad"><i style="width:25.0%"></i></div></td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">원인별 <span class="mut small">(한 항목에 원인이 여럿일 수 있음)</span></h3><table><tr><td>Windows 비호환 이름</td><td class="n">3</td><td class="n">75.0%</td><td style="width:40%"><div class="bar bad"><i style="width:75.0%"></i></div></td></tr><tr><td>대소문자 충돌</td><td class="n">1</td><td class="n">25.0%</td><td style="width:40%"><div class="bar bad"><i style="width:25.0%"></i></div></td></tr></table></div>
+</div>
+<div class="card" style="margin-top:12px">
+<div class="tools"><select data-filter="diffs" data-col="0"><option value="">구분: 전체</option><option>Windows 비호환 이름</option><option>대소문자 충돌</option></select>
+<input type="search" data-search="diffs" placeholder="경로·내용 검색"><span class="mut small" data-count="diffs"></span></div>
+<div class="scroll"><table id="diffs"><thead><tr><th>구분</th><th>경로</th><th>내용</th></tr></thead><tbody>
+<tr><td style="white-space:nowrap">대소문자 충돌</td><td class="path">공용/Readme.txt</td><td>대소문자만 다른 이름이 이미 있습니다: README.txt<div class="mut small">differs only by case from README.txt</div></td></tr>
+<tr><td style="white-space:nowrap">Windows 비호환 이름</td><td class="path">공용/회의록:최종.txt</td><td>Windows에서 쓸 수 없는 문자(&lt; &gt; : &#34; \ | ? * 또는 제어 문자)가 있습니다<div class="mut small">contains a character not allowed on Windows</div></td></tr>
+<tr><td style="white-space:nowrap">Windows 비호환 이름</td><td class="path">공용/CON.txt</td><td>Windows 예약 이름(CON, NUL, COM1 등)입니다<div class="mut small">reserved device name on Windows</div></td></tr>
+<tr><td style="white-space:nowrap">Windows 비호환 이름</td><td class="path">공용/메모.</td><td>이름이 마침표나 공백으로 끝납니다<div class="mut small">ends with a dot or space</div></td></tr>
+</tbody></table></div></div>
+
+
+
+
+
+
+
+
+<h2>상세 집계와 실행 옵션</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">전체 집계</h3><table><tr><td>파일</td><td class="n">1,377</td></tr><tr><td>디렉터리</td><td class="n">73</td></tr><tr><td>심볼릭 링크</td><td class="n">0</td></tr><tr><td>특수 파일 (FIFO·소켓·장치)</td><td class="n">1</td></tr><tr><td>원본 파일 용량</td><td class="n">404.2 MiB (423,802,181 B)</td></tr><tr><td>제외됨 (-exclude)</td><td class="n">0</td></tr><tr><td>대소문자만 다른 이름</td><td class="n">1</td></tr><tr><td>Windows 비호환 이름</td><td class="n">3</td></tr><tr><td>오류</td><td class="n">0</td></tr><tr><td>경고</td><td class="n">0</td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">실행 옵션</h3><table><tr><td>동시 작업 수 (-parallel)</td><td>16</td></tr><tr><td>제외 패턴 (-exclude)</td><td>없음</td></tr><tr><td>ACL·확장 속성 (-acl)</td><td>아니오</td></tr><tr><td>대체 데이터 스트림 (-ads)</td><td>아니오</td></tr><tr><td>소유자 유지·비교</td><td>아니오</td></tr><tr><td>권한 무시 (-noperm)</td><td>아니오</td></tr><tr><td>원본에 없는 대상 삭제 (-delete)</td><td>아니오</td></tr><tr><td>메타데이터만 (-nodata)</td><td>아니오</td></tr><tr><td>내용 비교 후 재복사 (-checksum)</td><td>아니오</td></tr><tr><td>내용 비교 (-data)</td><td>아니오</td></tr><tr><td>시험 실행 (-dry-run)</td><td>아니오</td></tr><tr><td>수정 시각 허용 오차</td><td>없음 (정확히 같아야 함)</td></tr><tr><td>대역폭 제한 (-bwlimit)</td><td>제한 없음</td></tr></table></div>
+</div>
+
+<footer>fsmig 1.2.0로 생성 · 보고서 작성 2026-12-02 06:30:24 · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (fsmig report 로 다시 HTML 변환 가능)</footer>
+</main>
+<script>
+(function(){
+  function apply(id){
+    var t=document.getElementById(id); if(!t) return;
+    var sel=document.querySelector('[data-filter="'+id+'"]'), q=document.querySelector('[data-search="'+id+'"]');
+    var cnt=document.querySelector('[data-count="'+id+'"]');
+    var kv=sel?sel.value:'', qv=q?q.value.toLowerCase():'', shown=0, rows=t.tBodies[0].rows;
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i], ok=(!kv||r.cells[0].textContent===kv)&&(!qv||r.textContent.toLowerCase().indexOf(qv)>=0);
+      r.style.display=ok?'':'none'; if(ok) shown++;
+    }
+    if(cnt) cnt.textContent=shown+' / '+rows.length+'건 표시';
+  }
+  ['diffs','errors'].forEach(function(id){
+    var sel=document.querySelector('[data-filter="'+id+'"]'), q=document.querySelector('[data-search="'+id+'"]');
+    if(sel) sel.addEventListener('change',function(){apply(id)});
+    if(q) q.addEventListener('input',function(){apply(id)});
+    apply(id);
+  });
+})();
+</script>
+</body></html>

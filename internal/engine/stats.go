@@ -60,8 +60,10 @@ type Logger struct {
 	verbose   bool
 	errs      []Record
 	diffs     []Record
+	warns     []Record
 	errsTrunc bool
 	diffTrunc bool
+	warnTrunc bool
 	stderrN   int
 }
 
@@ -118,6 +120,11 @@ func (l *Logger) Warn(rel string, err error) {
 	l.write("WARN", msg)
 	if l.verbose {
 		fmt.Fprintln(os.Stderr, "warning:", msg)
+	}
+	if len(l.warns) < maxRecords {
+		l.warns = append(l.warns, Record{Path: displayRel(rel), Kind: "warning", Detail: err.Error()})
+	} else {
+		l.warnTrunc = true
 	}
 }
 

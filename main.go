@@ -32,6 +32,7 @@ usage:
   fsmig verify [options] SOURCE TARGET     compare target with source
   fsmig remote [remote options] copy|sync|verify [options] SOURCE TARGET
   fsmig probe  [-json] [-acl] SOURCE [TARGET]   check paths and privileges on this host
+  fsmig report [-title T] IN.json OUT.html      turn a JSON report into the HTML report
   fsmig version
 
 SOURCE/TARGET are directories: local paths, NFS mounts (/mnt/src),
@@ -41,7 +42,8 @@ common options:
   -parallel N         concurrent workers (default CPUs x 2, 8-64; here %d)
   -exclude GLOB       skip matching entries, repeatable ("*.tmp", "logs/2020/*", "cache/")
   -log FILE           write per-file log
-  -report FILE        write report (.json or .html)
+  -report FILE        write report: .html (Korean, for people) or .json (for scripts)
+  -report-title TEXT  title shown at the top of the report, e.g. "1차 이관 - 영업팀 NAS"
   -progress DUR       progress interval, 0 = off (default 10s)
   -v                  print every action / difference
 
@@ -99,7 +101,8 @@ remote (run on many hosts over ssh; uses your ssh config, keys and known_hosts):
   -bin-dir DIR        where fsmig-VERSION-OS-ARCH binaries are (default: this binary for the
                       same platform, else next to it or ./dist)
   -out DIR            node logs and reports (default fsmig-run-TIMESTAMP)
-  -report FILE        merged report (.json or .html)
+  -report FILE        merged report (.json or .html) with a per-node table
+  -report-title TEXT  title shown at the top of the report
   -progress DUR       remote progress interval (default 15s)
   -remote-dir DIR     working dir on hosts for binary, plan, reports (default ~/.fsmig)
   -ssh CMD, -scp CMD  client programs (default ssh, scp)
@@ -151,6 +154,8 @@ func run(args []string) int {
 		return runRemote(args[1:])
 	case "probe":
 		return runProbe(args[1:])
+	case "report":
+		return runReport(args[1:])
 	case "scan", "copy", "sync", "verify":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
@@ -171,6 +176,7 @@ func run(args []string) int {
 	fl.Var(&excludes, "exclude", "")
 	fl.StringVar(&opt.LogFile, "log", "", "")
 	fl.StringVar(&opt.Report, "report", "", "")
+	fl.StringVar(&opt.ReportTitle, "report-title", "", "")
 	fl.DurationVar(&opt.Progress, "progress", 10*time.Second, "")
 	fl.BoolVar(&opt.Verbose, "v", false, "")
 	fl.Int64Var(&filesPerSec, "files-per-sec", 0, "")
@@ -466,6 +472,7 @@ func runRemote(args []string) int {
 	fl.StringVar(&cfg.BinDir, "bin-dir", "", "")
 	fl.StringVar(&cfg.OutDir, "out", "", "")
 	fl.StringVar(&cfg.Report, "report", "", "")
+	fl.StringVar(&cfg.ReportTitle, "report-title", "", "")
 	fl.DurationVar(&cfg.Progress, "progress", 15*time.Second, "")
 	fl.StringVar(&cfg.SSH.SSHCmd, "ssh", "ssh", "")
 	fl.StringVar(&cfg.SSH.SCPCmd, "scp", "scp", "")
@@ -502,4 +509,37 @@ func runRemote(args []string) int {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	return remote.Run(ctx, cfg)
+}
+
+// runReport converts a JSON report (from -report x.json, a remote node, or
+// fsmig-run-*/summary.json) into the HTML report, or re-titles it.
+func runReport(args []string) int {
+	fl := flag.NewFlagSet("report", flag.ContinueOnError)
+	fl.Usage = usage
+	title := fl.String("title", "", "")
+	pos, err := parseInterleaved(fl, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 3
+	}
+	if len(pos) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: fsmig report [-title TEXT] IN.json OUT.html|OUT.json")
+		return 3
+	}
+	sum, err := engine.LoadSummary(pos[0])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fsmig report:", err)
+		return 1
+	}
+	if *title != "" {
+		sum.Title = *title
+	}
+	if err := sum.WriteReport(pos[1]); err != nil {
+		fmt.Fprintln(os.Stderr, "fsmig report:", err)
+		return 1
+	}
+	fmt.Println("report :", pos[1])
+	return 0
 }

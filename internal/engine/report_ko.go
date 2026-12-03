@@ -67,6 +67,8 @@ type reportView struct {
 	ErrCats   []rptCount
 	Errors    []rptRow
 	Warnings  []rptRow
+	Renames   []rptRow
+	Charset   string
 	Size, Age []rptBucket
 	Checks    []rptCheck
 	Nodes     []rptNode
@@ -91,6 +93,8 @@ var counterKo = []struct{ key, label string }{
 	{"verified", "일치"}, {"mismatches", "불일치"}, {"missing_in_target", "대상에 없음"},
 	{"extra_in_target", "대상에만 있음"}, {"data_bytes_compared", "내용 비교한 용량"},
 	{"case_collisions", "대소문자만 다른 이름"}, {"windows_incompatible_names", "Windows 비호환 이름"},
+	{"non_utf8_names", "UTF-8이 아닌 이름"}, {"names_converted", "UTF-8로 바꾼 이름"},
+	{"name_problems", "변환할 수 없는 이름"},
 	{"errors", "오류"}, {"warnings", "경고"},
 }
 
@@ -104,12 +108,14 @@ var optionKo = []struct{ key, label string }{
 	{"checksum", "내용 비교 후 재복사 (-checksum)"}, {"data", "내용 비교 (-data)"},
 	{"dry_run", "시험 실행 (-dry-run)"}, {"mtime_window", "수정 시각 허용 오차"},
 	{"bwlimit", "대역폭 제한 (-bwlimit)"}, {"idmap_rules", "ID 변환 규칙 수 (-idmap)"},
+	{"name_charset", "이름 문자셋 변환 (-name-charset)"},
 	{"plan", "분산 계획"}, {"nodes", "노드 수"}, {"args", "노드 실행 인자"}, {"run_id", "실행 ID"},
 }
 
 var diffKindKo = map[string]string{
 	"missing": "대상에 없음", "extra": "대상에만 있음", "mismatch": "불일치",
 	"case-collision": "대소문자 충돌", "windows-name": "Windows 비호환 이름",
+	"name-charset": "이름 변환 불가",
 }
 
 var reasonKo = map[string]string{
@@ -118,6 +124,7 @@ var reasonKo = map[string]string{
 	"attrs": "파일 속성", "ads": "대체 데이터 스트림", "link-target": "링크 대상", "type": "종류",
 	"missing": "대상에 없음", "extra": "대상에만 있음", "temp": "중단된 실행의 임시 파일",
 	"case-collision": "대소문자 충돌", "windows-name": "Windows 비호환 이름",
+	"name-charset": "이름 변환 불가",
 }
 
 var kindKo = map[string]string{
@@ -134,6 +141,10 @@ var bucketKo = map[string]string{
 
 // error categories: substring (lower case) -> key; first match wins
 var errCats = []struct{ key, label, sub string }{
+	{"enc", "이름 인코딩", "after conversion"},
+	{"enc", "이름 인코딩", "not valid utf-8 and not valid"},
+	{"enc", "이름 인코딩", "invalid or incomplete multibyte"},
+	{"enc", "이름 인코딩", "illegal byte sequence"},
 	{"case", "대소문자 충돌", "differs only by case"},
 	{"perm", "권한 거부", "permission denied"},
 	{"perm", "권한 거부", "access is denied"},
@@ -165,7 +176,8 @@ var errAdvice = map[string]string{
 	"gone":  "작업 중 사라짐: 원본이 사용 중이라 복사 도중 삭제·이동된 파일입니다. 전환 직전 최종 sync에서 정리됩니다.",
 	"io":    "I/O 오류: 원본·대상 디스크나 스토리지 로그를 확인하세요.",
 	"net":   "네트워크·NFS: 마운트와 네트워크 상태를 확인한 뒤 다시 실행하세요.",
-	"name":  "이름·경로 길이: 대상 파일시스템이 받아들이지 못하는 이름입니다. scan 보고서의 이름 점검 결과를 참고해 이름을 바꾸세요.",
+	"enc":   "이름 인코딩: 원본 이름이 UTF-8이 아니어서 대상이 받아들이지 않았거나 변환할 수 없습니다. EUC-KR(CP949) 이름이면 -name-charset cp949로 다시 실행하세요. 변환할 수 없는 이름은 원본을 건드리지 말고 대상에 수동으로 만드세요.",
+	"name":  "이름·경로 길이: 대상 파일시스템이 받아들이지 못하는 이름입니다. scan 보고서의 이름 점검 결과를 참고하세요. 원본 이름이 EUC-KR이면 -name-charset cp949로 다시 실행하세요.",
 	"ro":    "읽기 전용: 대상이 읽기 전용으로 마운트되어 있지 않은지 확인하세요.",
 	"nosup": "지원하지 않는 기능: 대상이 ACL·확장 속성 등을 지원하지 않습니다. -acl 없이 실행하거나 대상 설정을 확인하세요.",
 	"busy":  "사용 중·잠김: 다른 프로그램이 파일을 잠그고 있습니다. 업무 외 시간에 다시 실행하세요.",
@@ -231,7 +243,18 @@ func detailKo(kind, detail string) string {
 	case strings.HasPrefix(detail, "differs only by case from "):
 		return "대소문자만 다른 이름이 이미 있습니다: " + strings.TrimPrefix(detail, "differs only by case from ")
 	case detail == "not valid UTF-8":
-		return "이름이 UTF-8이 아닙니다 (인코딩 확인 필요)"
+		return "이름이 UTF-8이 아닙니다 (EUC-KR이면 -name-charset cp949)"
+	case strings.HasPrefix(detail, "not valid UTF-8 and not valid "):
+		return "UTF-8도 " + strings.TrimPrefix(detail, "not valid UTF-8 and not valid ") + "도 아닌 이름이라 변환할 수 없습니다"
+	case strings.HasPrefix(detail, "source name ") && strings.Contains(detail, " becomes the same name as "):
+		a, b, _ := strings.Cut(strings.TrimSuffix(strings.TrimPrefix(detail, "source name "), " after conversion"), " becomes the same name as ")
+		return fmt.Sprintf("원본 이름 %s을(를) 변환하면 같은 폴더의 %s와(과) 같아집니다", a, b)
+	case strings.Contains(detail, "bytes after conversion to UTF-8"):
+		var n int
+		fmt.Sscanf(detail, "name is %d bytes", &n)
+		return fmt.Sprintf("UTF-8로 바꾸면 %d바이트가 되어 이름 길이 한도(255바이트)를 넘습니다", n)
+	case strings.HasPrefix(detail, "name cannot be created on the target: "):
+		return "대상에 만들 수 없는 이름이라 복사하지 않았습니다: " + detailKo(kind, strings.TrimPrefix(detail, "name cannot be created on the target: "))
 	case detail == "contains a character not allowed on Windows":
 		return `Windows에서 쓸 수 없는 문자(< > : " \ | ? * 또는 제어 문자)가 있습니다`
 	case detail == "ends with a dot or space":
@@ -444,6 +467,12 @@ func buildView(s *Summary, now time.Time) *reportView {
 	for _, w := range s.Warnings {
 		v.Warnings = append(v.Warnings, rptRow{Path: w.Path, Detail: w.Detail, DetailKo: warnKo(w.Detail)})
 	}
+	for _, r := range s.Renames {
+		v.Renames = append(v.Renames, rptRow{Path: r.Path, Detail: r.Detail})
+	}
+	if cs := s.Options["name_charset"]; cs != "" {
+		v.Charset = strings.ToUpper(strings.TrimSuffix(cs, " -> utf-8"))
+	}
 
 	// --- verdict
 	label, class := statusKo(s.Status)
@@ -634,6 +663,17 @@ func buildView(s *Summary, now time.Time) *reportView {
 			"Windows·SMB·macOS 대상에서는 둘 중 하나만 남습니다. 대상이 Unix(NFS)면 문제없습니다.")
 		chk("Windows 비호환 이름", commas(sc.BadNames), sc.BadNames > 0, "warn", "없음.",
 			"Windows·SMB 대상에서는 복사에 실패합니다. 아래 이름 점검 목록을 보고 이름을 바꾸세요.")
+		if c["non_utf8_names"] > 0 || v.Charset != "" {
+			chk("UTF-8이 아닌 이름", commas(c["non_utf8_names"]), c["non_utf8_names"] > 0 && v.Charset == "", "warn", "모든 이름이 UTF-8입니다.",
+				"EUC-KR 등 옛 문자셋 이름입니다. UTF-8만 받는 대상(최신 NAS)에는 그대로 만들 수 없습니다. NFS면 -name-charset cp949로 조사·복사하고, SMB면 원본을 iocharset=utf8로 마운트하세요.")
+		}
+		if v.Charset != "" {
+			if c["non_utf8_names"] > 0 {
+				v.Checks[len(v.Checks)-1].Note = fmt.Sprintf("%s 이름을 UTF-8로 바꿔 만듭니다. 원본 이름은 바꾸지 않습니다.", v.Charset)
+			}
+			chk("변환할 수 없는 이름", commas(c["name_problems"]), c["name_problems"] > 0, "bad", "모든 이름을 UTF-8로 바꿀 수 있습니다.",
+				"변환이 안 되거나, 255바이트를 넘거나, 다른 이름과 같아지는 항목입니다. copy에서 건너뛰고 오류로 남습니다. 아래 이름 점검 목록을 보고 대상에 만들 이름을 정하세요.")
+		}
 		chk("최장 경로", commas(sc.LongestPath)+"자", sc.LongestPath >= 260, "warn", "Windows 기본 경로 한도(260자) 안입니다.",
 			"Windows 기본 경로 한도(260자)를 넘습니다. 대상이 Windows면 긴 경로 지원을 켜야 합니다.")
 		chk("최대 디렉터리 깊이", fmt.Sprint(sc.MaxDepth), sc.MaxDepth > 64, "warn", "", "매우 깊은 트리입니다. 일부 도구·백업 소프트웨어가 처리하지 못할 수 있습니다.")

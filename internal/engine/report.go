@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var Version = "1.2.0"
+var Version = "1.3.0"
 
 // Summary is the machine-readable result of a run.
 type Summary struct {
@@ -33,6 +33,7 @@ type Summary struct {
 	Diffs     []Record          `json:"differences,omitempty"`
 	Errors    []Record          `json:"errors,omitempty"`
 	Warnings  []Record          `json:"warnings_list,omitempty"`
+	Renames   []Record          `json:"renamed_names,omitempty"` // -name-charset: path = target name, detail = source name
 	Nodes     []NodeResult      `json:"nodes,omitempty"`
 	Truncated bool              `json:"records_truncated,omitempty"`
 }
@@ -65,6 +66,11 @@ func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes 
 	}
 	if opt.Command == "scan" {
 		c["windows_incompatible_names"] = st.BadNames.Load()
+		c["non_utf8_names"] = st.NonUTF8.Load()
+	}
+	if opt.nameConv != nil && opt.Command != "verify" {
+		c["names_converted"] = st.Renamed.Load()
+		c["name_problems"] = st.NameProblems.Load()
 	}
 	switch opt.Command {
 	case "copy", "sync":
@@ -90,6 +96,9 @@ func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes 
 		"dry_run": fmt.Sprint(opt.DryRun), "data": fmt.Sprint(opt.Data), "checksum": fmt.Sprint(opt.Checksum),
 		"mtime_window": opt.Window.String(), "bwlimit": humanBytes(opt.BWLimit) + "/s",
 	}
+	if opt.nameConv != nil {
+		s.Options["name_charset"] = opt.nameConv.Charset + " -> utf-8"
+	}
 	if opt.IDMap != nil {
 		s.Options["idmap_rules"] = fmt.Sprint(opt.IDMap.Rules)
 	}
@@ -100,7 +109,8 @@ func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes 
 	s.Diffs = append([]Record(nil), log.diffs...)
 	s.Errors = append([]Record(nil), log.errs...)
 	s.Warnings = append([]Record(nil), log.warns...)
-	s.Truncated = log.errsTrunc || log.diffTrunc || log.warnTrunc
+	s.Renames = append([]Record(nil), log.renames...)
+	s.Truncated = log.errsTrunc || log.diffTrunc || log.warnTrunc || log.renTrunc
 	log.mu.Unlock()
 
 	switch {

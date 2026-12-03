@@ -1,4 +1,4 @@
-# fsmig 사용 설명서 (v1.2.0)
+# fsmig 사용 설명서 (v1.3.0)
 
 fsmig는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
 Linux, AIX, Solaris, FreeBSD, macOS, Windows에서 같은 명령어로 동작하며, 실행 파일 하나만 있으면 됩니다.
@@ -12,19 +12,19 @@ fsmig는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리�
 ### 배포 폴더 구성
 
 ```
-fsmig-1.2.0/
-├── fsmig-1.2.0-linux-amd64          Linux x86_64
-├── fsmig-1.2.0-linux-arm64          Linux ARM64
-├── fsmig-1.2.0-linux-ppc64le        Linux POWER
-├── fsmig-1.2.0-linux-s390x          Linux on IBM Z
-├── fsmig-1.2.0-aix-ppc64            AIX
-├── fsmig-1.2.0-solaris-amd64        Solaris x86
-├── fsmig-1.2.0-illumos-amd64        illumos (OmniOS 등)
-├── fsmig-1.2.0-freebsd-amd64        FreeBSD
-├── fsmig-1.2.0-darwin-amd64         macOS Intel
-├── fsmig-1.2.0-darwin-arm64         macOS Apple Silicon
-├── fsmig-1.2.0-windows-amd64.exe    Windows x64
-├── fsmig-1.2.0-windows-arm64.exe    Windows ARM64
+fsmig-1.3.0/
+├── fsmig-1.3.0-linux-amd64          Linux x86_64
+├── fsmig-1.3.0-linux-arm64          Linux ARM64
+├── fsmig-1.3.0-linux-ppc64le        Linux POWER
+├── fsmig-1.3.0-linux-s390x          Linux on IBM Z
+├── fsmig-1.3.0-aix-ppc64            AIX
+├── fsmig-1.3.0-solaris-amd64        Solaris x86
+├── fsmig-1.3.0-illumos-amd64        illumos (OmniOS 등)
+├── fsmig-1.3.0-freebsd-amd64        FreeBSD
+├── fsmig-1.3.0-darwin-amd64         macOS Intel
+├── fsmig-1.3.0-darwin-arm64         macOS Apple Silicon
+├── fsmig-1.3.0-windows-amd64.exe    Windows x64
+├── fsmig-1.3.0-windows-arm64.exe    Windows ARM64
 ├── SHA256SUMS                       무결성 확인용
 ├── USER_GUIDE.md                    이 문서
 ├── README.md
@@ -37,17 +37,17 @@ fsmig-1.2.0/
 ### Unix에서 실행
 
 ```sh
-cp fsmig-1.2.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
+cp fsmig-1.3.0-linux-amd64 /tmp/fsmig     # 원하는 위치에, 원하는 이름으로 복사
 chmod +x /tmp/fsmig
 /tmp/fsmig version
 ```
 
-이름을 바꾸지 않고 `./fsmig-1.2.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
+이름을 바꾸지 않고 `./fsmig-1.3.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
 이 문서의 예시는 편의상 `fsmig`라고 적었습니다.
 
 ### Windows에서 실행
 
-`fsmig-1.2.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
+`fsmig-1.3.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `fsmig.exe`로 이름을 바꿉니다).
 그다음 **관리자 권한 명령 프롬프트**에서 실행합니다.
 
 ```bat
@@ -59,8 +59,8 @@ C:\tools\fsmig.exe version
 컨트롤러 서버에 **배포 폴더를 통째로 복사**하고, 그 폴더 안의 실행 파일로 `remote`를 실행합니다.
 
 ```sh
-cd fsmig-1.2.0
-./fsmig-1.2.0-linux-amd64 remote -hosts hosts.txt ...
+cd fsmig-1.3.0
+./fsmig-1.3.0-linux-amd64 remote -hosts hosts.txt ...
 ```
 
 `remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.fsmig/`에 자동으로 복사한 뒤 실행합니다.
@@ -196,7 +196,69 @@ verify에도 같은 `-idmap`을 주면 변환된 값을 기준으로 비교합�
 
 ---
 
-## 4. Unix 계정 번호가 바뀌는 경우 (UID/GID 매핑)
+## 4. 파일 이름 인코딩이 다른 경우 (EUC-KR → UTF-8)
+
+오래된 NAS에는 파일·디렉터리 이름이 EUC-KR(CP949) 바이트로 저장된 경우가 많습니다. 최신 NAS가 UTF-8 이름만 받으면 그 이름을 그대로 만들 수 없어서 복사가 실패하거나 이름이 깨집니다.
+파일 **내용**은 바이트 그대로 복사되므로 상관없고, 문제는 **이름**뿐입니다. 어느 방법이든 **원본은 바꾸지 않습니다.**
+
+### 원본을 읽기 전용으로 마운트하기
+
+원본이 바뀌면 안 되는 경우 원본을 읽기 전용(`ro`)과 `noatime`으로 마운트하세요. 그러면 어떤 도구로든 원본에 쓸 수 없고, 파일을 읽어도 접근 시각이 바뀌지 않습니다.
+`-preserve-atime`은 쓰지 마세요. 읽은 뒤 접근 시각을 되돌리는 동작 자체가 원본에 쓰기라서 원본의 변경 시각(ctime)이 바뀝니다.
+
+### SMB로 마운트하는 원본: `iocharset=utf8`
+
+SMB(CIFS)는 서버가 이름을 유니코드로 바꿔 보내므로 fsmig에서 할 일이 없습니다.
+기존 NAS의 SMB 공유를 Linux에서 다음처럼 마운트하고 그 경로를 원본으로 씁니다. `-name-charset`은 주지 않습니다.
+
+```sh
+mount -t cifs -o ro,iocharset=utf8,username=migr //oldnas/dept /mnt/old_nas
+fsmig scan -report scan.html /mnt/old_nas
+```
+
+- 기존 NAS의 SMB 설정에서 Unix 쪽 문자셋이 CP949(EUC-KR)로 되어 있어야 이름이 바르게 나옵니다(Samba는 `unix charset = CP949`).
+- Windows 서버에서 `\\oldnas\dept`로 직접 읽어도 마찬가지로 유니코드 이름이 나옵니다.
+- `scan` 보고서의 "UTF-8이 아닌 이름"이 0이면 이름이 바르게 넘어오고 있는 것입니다.
+
+### NFS로 마운트하는 원본: `-name-charset cp949`
+
+NFS는 이름 바이트를 그대로 넘기므로 fsmig가 복사하면서 바꿉니다.
+
+```sh
+mount -o ro,noatime oldnas:/vol/dept /mnt/old_nas          # 원본: 읽기 전용
+mount newnas:/vol/dept /mnt/new_nas
+
+# 1. 사전 점검: 바꿀 이름, 바꿀 수 없는 이름, 255바이트 초과, 충돌을 미리 확인
+fsmig scan -name-charset cp949 -report scan.html /mnt/old_nas
+
+# 2. 복사, 증분 동기화, 검증: 모든 명령에 같은 -name-charset
+fsmig copy   -name-charset cp949 -acl -report copy.html /mnt/old_nas /mnt/new_nas
+fsmig sync   -name-charset cp949 -acl -delete /mnt/old_nas /mnt/new_nas
+fsmig verify -name-charset cp949 -acl -data -report verify.html /mnt/old_nas /mnt/new_nas
+```
+
+- **원본 이름은 읽기만 합니다.** UTF-8로 바꾼 이름은 대상에만 만듭니다.
+- **이미 UTF-8인 이름은 그대로 둡니다.** 한 공유 안에 두 인코딩이 섞여 있어도 됩니다.
+- `cp949`와 `euc-kr`은 같은 뜻입니다. Windows에서 만든 확장 한글(똠, 햏 등)도 바꿉니다.
+- 심볼릭 링크가 가리키는 경로도 같은 규칙으로 바꿉니다. 하드링크는 그대로 유지합니다.
+- `sync`와 `verify`는 원본 이름을 같은 규칙으로 바꿔 대상과 짝지어 비교합니다. `-delete`가 바꾼 이름을 "원본에 없음"으로 보고 지우는 일은 없습니다.
+- **`copy`, `sync`, `verify`에 모두 같은 값을 주세요.** `verify`에서 빼면 바꾼 이름이 전부 "대상에 없음"과 "대상에만 있음"으로 나옵니다.
+- `fsmig remote`에서는 명령 옵션에 넣으면 모든 노드에 전달됩니다.
+
+다음 이름은 대상에 만들 수 없으므로 건너뛰고 **오류**(유형: 이름 인코딩)로 남깁니다. `verify`에서는 이유와 함께 "대상에 없음"으로 나옵니다.
+
+| 경우 | 예 | 조치 |
+|---|---|---|
+| UTF-8도 CP949도 아닌 이름 | 깨진 바이트(`\xFF\xFE.txt`) | 대상에 이름을 정해 수동으로 복사 |
+| 바꾸면 255바이트를 넘는 이름 | 한글은 2바이트에서 3바이트로 늘어남 | 대상에서 짧은 이름으로 수동 복사 |
+| 바꾸면 같은 폴더의 다른 이름과 같아짐 | EUC-KR `보고서.txt`와 UTF-8 `보고서.txt`가 함께 있음 | 둘 중 하나를 다른 이름으로 수동 복사 |
+
+보고서에는 "이름 변환" 절이 생기고, 바꾼 이름마다 대상 경로와 원본 이름이 나란히 나옵니다. UTF-8이 아닌 바이트는 `\xB0\xA1`처럼 16진수로 표시됩니다. 전환 뒤 "예전 이름이 뭐였냐"는 문의에 이 표를 쓰세요.
+로그 파일(`-log`)에는 `NAME 대상경로 <- 원본이름` 줄로 남습니다.
+
+---
+
+## 5. Unix 계정 번호가 바뀌는 경우 (UID/GID 매핑)
 
 ```sh
 sudo fsmig copy -acl -idmap uidmap.txt /mnt/old /mnt/new
@@ -214,7 +276,7 @@ uid   *     65534        # 규칙이 없는 uid 는 모두 nobody 로
 
 ---
 
-## 5. 여러 서버로 나눠서 빠르게 이전하기
+## 6. 여러 서버로 나눠서 빠르게 이전하기
 
 데이터가 많을 때는 여러 서버(마이그레이션 호스트)가 작업을 나눠서 동시에 복사합니다.
 조건은 모든 서버가 원본과 대상을 **같은 경로로 마운트**하고 있는 것입니다. 경로가 다르면 호스트 파일에서 서버별로 지정할 수 있습니다.
@@ -258,7 +320,7 @@ ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `fsmig copy -plan 
 
 ---
 
-## 6. 부하 제어: 대역폭, 파일 수, 시간대 스케줄, 종료 시각
+## 7. 부하 제어: 대역폭, 파일 수, 시간대 스케줄, 종료 시각
 
 운영 중인 NAS에 부담을 주지 않도록 속도를 조절합니다. scan, copy, sync, verify에 모두 쓸 수 있고, `fsmig remote`로 실행하면 각 노드에 그대로 전달됩니다.
 
@@ -311,13 +373,13 @@ fsmig sync -acl -delete \
 
 ---
 
-## 7. 대용량 환경 (파일 수억 개, 초대형 디렉터리)
+## 8. 대용량 환경 (파일 수억 개, 초대형 디렉터리)
 
 - **디렉터리 읽기:** 디렉터리는 1만 개씩 나눠 읽고, 파일 정보 조회는 병렬로 처리합니다. 한 디렉터리에 파일이 수백만 개 있어도 메모리를 많이 쓰지 않습니다.
 - **원본 이름 목록:** 한 디렉터리의 원본 이름 목록은 20만 개까지만 메모리에 둡니다. 그보다 크면 삭제 대상인지 확인할 때 원본을 직접 조회하는 방식으로 자동 전환합니다.
 - **디렉터리 목록:** 복사 뒤 시각·권한을 맞추기 위한 디렉터리 목록은 20만 개를 넘으면 임시 디스크로 내려갑니다. 위치는 `TMPDIR`(Unix) 또는 `TMP`(Windows)로 지정합니다.
 - **멀티스레드:** 원격 NAS는 왕복 지연이 크므로, 작은 파일이 많으면 `-parallel`을 32~64로 높이세요.
-- **여러 서버:** 그래도 느리면 5장의 `fsmig remote`로 서버 여러 대에 나눕니다.
+- **여러 서버:** 그래도 느리면 6장의 `fsmig remote`로 서버 여러 대에 나눕니다.
 
 **실측 (Linux VM, CPU 8코어, 로컬 디스크, 파일 50만 개, 그중 한 디렉터리에 20만 개)**
 
@@ -333,7 +395,7 @@ fsmig sync -acl -delete \
 
 ---
 
-## 8. 옵션 요약
+## 9. 옵션 요약
 
 ### 공통
 
@@ -344,9 +406,10 @@ fsmig sync -acl -delete \
 | `-log 파일` | 파일 단위 상세 로그 |
 | `-report 파일` | 결과 보고서. `.html`(한국어, 사람용) 또는 `.json`(스크립트용) |
 | `-report-title 제목` | 보고서 맨 위 제목 (예: `"1차 이관 - 영업팀 NAS"`) |
+| `-name-charset cp949` | 원본 이름이 EUC-KR(CP949)일 때 대상에 UTF-8 이름으로 만듦. scan·copy·sync·verify에 모두 같은 값 (4장) |
 | `-progress 10s` | 진행 표시 간격. `0`이면 끕니다 |
 | `-v` | 모든 작업과 차이점을 화면에 출력 |
-| `-bwlimit`, `-files-per-sec`, `-schedule`, `-stop-at`, `-max-time` | 부하 제어 (6장) |
+| `-bwlimit`, `-files-per-sec`, `-schedule`, `-stop-at`, `-max-time` | 부하 제어 (7장) |
 
 ### copy / sync
 
@@ -357,7 +420,7 @@ fsmig sync -acl -delete \
 | `-idmap 파일` | uid/gid, SID 변환 |
 | `-noperm` | 권한·소유자·속성을 적용하지 않음 (NFS→SMB처럼 프로토콜이 다를 때) |
 | `-noowner` | root로 실행해도 uid/gid는 보존하지 않음 |
-| `-preserve-atime` | 원본을 읽은 뒤 원본의 접근 시각을 되돌림 |
+| `-preserve-atime` | 원본을 읽은 뒤 원본의 접근 시각을 되돌림. 원본에 쓰기가 일어나 ctime이 바뀌므로, 원본을 건드리면 안 될 때는 쓰지 말고 `ro,noatime`으로 마운트 |
 | `-mtime-window 2s` | 시각 오차를 허용 (FAT 계열이나 일부 SMB) |
 | `-dry-run` | 바꿀 내용만 보여 주고 대상에는 아무것도 쓰지 않음 |
 | `-delete` | (sync 전용) 원본에서 지워진 항목을 대상에서도 삭제 |
@@ -405,7 +468,7 @@ fsmig help
 
 ---
 
-## 9. 종료 코드 (스크립트·스케줄러용)
+## 10. 종료 코드 (스크립트·스케줄러용)
 
 | 코드 | 의미 |
 |---|---|
@@ -426,12 +489,12 @@ fsmig verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 
 ---
 
-## 10. 테스트 방법
+## 11. 테스트 방법
 
 배포 폴더의 `test/acceptance.sh`가 복사, 증분 동기화, 검증, 손상 탐지, QoS, 분산 계획을 자동으로 시험합니다(Unix 전용).
 
 ```sh
-sh test/acceptance.sh ./fsmig-1.2.0-linux-amd64 /tmp/fsmig-acc
+sh test/acceptance.sh ./fsmig-1.3.0-linux-amd64 /tmp/fsmig-acc
 ```
 
 - 항목마다 PASS/FAIL을 출력하고, 실패가 하나라도 있으면 종료 코드 1을 돌려줍니다.
@@ -448,13 +511,15 @@ sh test/acceptance.sh ./fsmig-1.2.0-linux-amd64 /tmp/fsmig-acc
 | 일반 계정, `setfacl` 없음 | 43 |
 - `FSMIG_SSH_HOST=user@host`를 주면 `remote -check`도 시험합니다.
 
-## 11. 문제 해결
+## 12. 문제 해결
 
 | 증상 | 조치 |
 |---|---|
 | `not running as root: file ownership is not preserved` | 소유자를 보존하려면 `sudo`로 실행합니다 |
 | `SeBackupPrivilege not held` (Windows) | 관리자 권한 명령 프롬프트에서 실행하거나 Backup Operators 그룹에 추가합니다 |
 | `skipped: name differs only by case` | 대상(SMB)이 대소문자를 구분하지 않습니다. 원본에서 이름을 바꾼 뒤 sync합니다. `scan`으로 미리 찾을 수 있습니다 |
+| `invalid or incomplete multibyte`, `illegal byte sequence` | 원본 이름이 EUC-KR이라 UTF-8 전용 대상이 거부했습니다. NFS 원본이면 `-name-charset cp949`, SMB 원본이면 `iocharset=utf8` 마운트 (4장) |
+| `skipped: ... after conversion`, `not valid cp949` | `-name-charset`으로도 만들 수 없는 이름입니다. 4장의 표를 보고 대상에 수동으로 만듭니다(원본은 바꾸지 않음) |
 | sync할 때마다 `meta(mode)`가 반복됨 | NFS→SMB처럼 프로토콜이 다르면 `-noperm`을 사용합니다 |
 | 매번 mtime이 다르다고 나옴 | 대상의 시각 정밀도가 낮습니다. `-mtime-window 2s`를 사용합니다 |
 | 대상에 `.fsmig-tmp-*` 파일이 남음 | 강제 종료(kill -9)된 흔적입니다. verify가 "대상에만 있음"으로 보고하고, `sync -delete`가 정리합니다(마지막으로 쓰인 지 5초가 지난 것만) |
@@ -467,7 +532,7 @@ sh test/acceptance.sh ./fsmig-1.2.0-linux-amd64 /tmp/fsmig-acc
 
 ---
 
-## 12. 현재 버전의 제약
+## 13. 현재 버전의 제약
 
 - **AIX와 Solaris의 ACL:** 아직 복사하지 않습니다. 권한, 소유자, 시각은 보존합니다.
 - **NFS↔SMB 교차 이전:** POSIX 권한을 NTFS ACL로 자동 변환하지 않습니다. `-noperm`으로 데이터만 옮기고 대상의 상속 ACL을 쓰세요.

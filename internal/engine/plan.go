@@ -69,7 +69,7 @@ func BuildPlan(src string, depth, nodes int, units map[string]*NamedStat, create
 			}
 		}
 		load[best] += cost(u)
-		p.Units[u.name] = best
+		p.Units[escapeName(u.name)] = best // JSON cannot hold non-UTF-8 names
 		p.Load[best].Units++
 		p.Load[best].Files += u.files
 		p.Load[best].Bytes += u.bytes
@@ -137,7 +137,7 @@ func (pt *Partition) OwnsShared(rel string) bool {
 }
 
 func (pt *Partition) owner(unit string) int {
-	if n, ok := pt.plan.Units[unit]; ok {
+	if n, ok := pt.plan.Units[escapeName(unit)]; ok {
 		return n
 	}
 	// Created after the plan was made: deterministic hash.

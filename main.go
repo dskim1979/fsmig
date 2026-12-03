@@ -57,12 +57,24 @@ throttling and time limits (all commands; fsmig remote passes them to every node
   -stop-at HH:MM      stop cleanly at this local time ("YYYY-MM-DD HH:MM" also ok)
   -max-time DUR       stop cleanly after this long (e.g. 8h); rerun to continue
 
+file names (scan, copy, sync, verify; fsmig remote passes it to every node):
+  -name-charset CS    source names are in CS (cp949, also accepted as euc-kr):
+                      create them on the target as UTF-8. Names already in UTF-8
+                      stay as they are; the source is only read. Use the same
+                      value for every copy, sync and verify of one migration.
+                      scan with it to list names that cannot be converted, get
+                      longer than 255 bytes, or collide after conversion.
+                      SMB sources: mount with "mount -t cifs -o iocharset=utf8"
+                      instead; names then already arrive as UTF-8.
+
 copy, sync:
   -acl                copy ACLs: Unix xattrs incl. POSIX/NFSv4 ACLs; Windows owner/DACL/SACL
   -ads                copy NTFS alternate data streams (Windows)
   -noperm             don't preserve mode/ownership/attributes (cross-protocol targets)
   -noowner            don't preserve uid/gid even when running as root
-  -preserve-atime     restore source access times after reading
+  -preserve-atime     restore source access times after reading (this writes to
+                      the source and changes its ctime; mount it ro,noatime instead
+                      when the source must stay untouched)
   -mtime-window DUR   treat mtimes within DUR as equal (e.g. 2s for FAT/some SMB)
   -dry-run            show what would change, change nothing
   -idmap FILE         translate owners: uid/gid (incl. POSIX ACL entries) and Windows
@@ -183,6 +195,7 @@ func run(args []string) int {
 	fl.StringVar(&schedule, "schedule", "", "")
 	fl.StringVar(&stopAt, "stop-at", "", "")
 	fl.DurationVar(&maxTime, "max-time", 0, "")
+	fl.StringVar(&opt.NameCharset, "name-charset", "", "")
 	if cmd != "scan" {
 		fl.BoolVar(&opt.ACL, "acl", false, "")
 		fl.BoolVar(&opt.ADS, "ads", false, "")

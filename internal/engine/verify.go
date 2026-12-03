@@ -25,6 +25,7 @@ type Verifier struct {
 
 func NewVerifier(opt *Options, st *Stats, log *Logger, f *Filter) *Verifier {
 	v := &Verifier{opt: opt, st: st, log: log, filter: f}
+	log.conv = opt.nameConv
 	v.bufPool.New = func() any { b := make([]byte, 2*opt.BufSize); return &b }
 	return v
 }
@@ -35,11 +36,30 @@ func (v *Verifier) Run(ctx context.Context) error {
 		OnDir: v.checkDir, OnEntry: v.onEntry,
 		OnError:    v.fail,
 		TrackNames: !v.opt.NoExtra,
+		Conv:       v.opt.nameConv,
 	}
 	if !v.opt.NoExtra {
 		w.OnDirDone = v.checkExtras
 	}
+	if v.opt.nameConv != nil {
+		w.OnBatch = v.checkNames
+	}
 	return w.Run(ctx)
+}
+
+// checkNames reports source names that copy skipped because they cannot be
+// converted (-name-charset) as missing, with the reason.
+func (v *Verifier) checkNames(ctx context.Context, d *Entry, batch []*Entry, ds *DirState) []*Entry {
+	out := batch[:0]
+	for _, e := range batch {
+		if _, problem, _ := v.opt.nameConv.check(filepath.Base(e.Rel), ds.conv); problem != "" {
+			v.st.Missing.Add(1)
+			v.log.Diff(e.Rel, "missing", "name cannot be created on the target: "+problem)
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 func (v *Verifier) fail(rel string, err error) {
@@ -50,7 +70,7 @@ func (v *Verifier) fail(rel string, err error) {
 	v.log.Error(rel, err)
 }
 
-func (v *Verifier) dst(rel string) string { return filepath.Join(v.opt.Dst, rel) }
+func (v *Verifier) dst(rel string) string { return filepath.Join(v.opt.Dst, v.opt.dstRel(rel)) }
 
 func (v *Verifier) checkDir(ctx context.Context, d *Entry) error {
 	dst := v.dst(d.Rel)
@@ -109,7 +129,7 @@ func (v *Verifier) checkExtras(ctx context.Context, d *Entry, ds *DirState) {
 			if v.filter.Excluded(rel, de.IsDir()) {
 				continue
 			}
-			if _, err := os.Lstat(filepath.Join(d.Path, de.Name())); err == nil {
+			if srcHas(d.Path, de.Name(), v.opt.nameConv) {
 				continue // present in source (unreadable there, or not tracked)
 			}
 			v.st.Extra.Add(1)
@@ -158,7 +178,7 @@ func (v *Verifier) onEntry(ctx context.Context, e *Entry) {
 			reasons = append(reasons, "mtime")
 		}
 	case KindSymlink:
-		if l, _ := os.Readlink(dst); l != e.Link {
+		if l, _ := os.Readlink(dst); l != v.opt.nameConv.Link(e.Link) {
 			reasons = append(reasons, "link-target")
 		}
 	}

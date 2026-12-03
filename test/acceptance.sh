@@ -1,7 +1,7 @@
 #!/bin/sh
 # fsmig acceptance test — runs on any Unix (Linux, AIX, Solaris, FreeBSD, macOS).
 #
-#   sh acceptance.sh ./fsmig-1.1.1-linux-amd64 [WORKDIR]
+#   sh acceptance.sh ./fsmig-1.3.0-linux-amd64 [WORKDIR]
 #
 # Creates test data under WORKDIR (default ./fsmig-acceptance), runs the
 # copy / sync / verify / QoS scenarios and prints PASS or FAIL for each.
@@ -167,8 +167,42 @@ expect "sync -delete after crash" 0 sync -delete "$WORK/crash/src" "$WORK/crash/
 check "sync -delete removed the leftover" '[ "$(find "$WORK/crash/dst" -name ".fsmig-tmp-*" | wc -l)" -eq 0 ]'
 expect "verify -data after crash recovery" 0 verify -data "$WORK/crash/src" "$WORK/crash/dst"
 
+echo "== 8. EUC-KR (CP949) names -> UTF-8 target (-name-charset)"
+E=$WORK/enc
+K_DEPT=$(printf '\277\265\276\367\306\300')   # 영업팀 in EUC-KR
+K_MEET=$(printf '\310\270\300\307\267\317')   # 회의록
+K_TTOM=$(printf '\214\143')                   # 똠 (CP949 extension)
+U_DEPT=$(printf '\354\230\201\354\227\205\355\214\200')
+U_MEET=$(printf '\355\232\214\354\235\230\353\241\235')
+U_TTOM=$(printf '\353\230\240')
+mkdir -p "$E/src/$K_DEPT/$K_MEET" "$E/src/utf8"
+k=0
+while [ $k -lt 30 ]; do
+	echo "minutes $k" >"$E/src/$K_DEPT/$K_MEET/$K_MEET$k.txt"
+	k=$((k + 1))
+done
+echo x >"$E/src/$K_DEPT/$K_TTOM.txt"
+echo u >"$E/src/utf8/$U_MEET.txt"
+ln -s "$K_MEET" "$E/src/$K_DEPT/link"
+chmod -R a-w "$E/src"
+srcls() { (cd "$E/src" && ls -liR) 2>&1 | cksum; }
+before=$(srcls)
+expect "scan -name-charset" 0 scan -name-charset cp949 "$E/src"
+expect "copy -name-charset cp949" 0 copy -name-charset cp949 "$E/src" "$E/dst"
+check "target names are UTF-8" '[ -f "$E/dst/$U_DEPT/$U_MEET/${U_MEET}29.txt" ] && [ -f "$E/dst/$U_DEPT/$U_TTOM.txt" ] && [ -f "$E/dst/utf8/$U_MEET.txt" ]'
+check "symlink target converted" '[ "$(readlink "$E/dst/$U_DEPT/link")" = "$U_MEET" ]'
+expect "verify -data -name-charset" 0 verify -data -name-charset cp949 "$E/src" "$E/dst"
+expect "sync -delete -name-charset (nothing to do)" 0 sync -delete -name-charset cp949 "$E/src" "$E/dst"
+check "sync deleted nothing" '[ "$(find "$E/dst" -type f | wc -l | tr -d " ")" = 32 ]'
+expect "verify without -name-charset sees differences" 2 verify "$E/src" "$E/dst"
+check "source unchanged (names, modes, sizes, mtimes)" '[ "$(srcls)" = "$before" ]'
+chmod -R u+w "$E/src"
+printf 'g\n' >"$E/src/utf8/$(printf 'bad\377\376').txt"   # neither UTF-8 nor CP949
+expect "copy skips an unconvertible name (exit 1)" 1 copy -name-charset cp949 "$E/src" "$E/dst"
+expect "verify reports it as missing (exit 2)" 2 verify -name-charset cp949 "$E/src" "$E/dst"
+
 if [ -n "$HAVE_ACL" ]; then
-	echo "== 8. -idmap translates POSIX ACL entries in every file"
+	echo "== 9. -idmap translates POSIX ACL entries in every file"
 	mkdir -p "$WORK/idm/src"
 	k=0
 	while [ $k -lt 20 ]; do
@@ -185,7 +219,7 @@ if [ -n "$HAVE_ACL" ]; then
 fi
 
 if [ -n "$FSMIG_SSH_HOST" ]; then
-	echo "== 9. remote preflight on $FSMIG_SSH_HOST"
+	echo "== 10. remote preflight on $FSMIG_SSH_HOST"
 	expect "remote -check" 0 remote -hosts "$FSMIG_SSH_HOST" -bin-dir "$(dirname "$BIN")" -check copy "$SRC" "$DST"
 fi
 

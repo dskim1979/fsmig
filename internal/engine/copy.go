@@ -39,10 +39,11 @@ func NewCopier(opt *Options, st *Stats, log *Logger, f *Filter) *Copier {
 	if opt.Checksum {
 		c.cmp = NewVerifier(opt, st, log, f)
 	}
+	log.conv = opt.nameConv
 	return c
 }
 
-func (c *Copier) dst(rel string) string { return filepath.Join(c.opt.Dst, rel) }
+func (c *Copier) dst(rel string) string { return filepath.Join(c.opt.Dst, c.opt.dstRel(rel)) }
 
 func (c *Copier) Run(ctx context.Context) error {
 	if !c.opt.DryRun {
@@ -62,9 +63,10 @@ func (c *Copier) Run(ctx context.Context) error {
 		OnError:    c.fail,
 		TrackNames: c.opt.Delete,
 		FoldNames:  c.opt.targetCI,
+		Conv:       c.opt.nameConv,
 	}
-	if c.opt.targetCI {
-		w.OnBatch = c.dropCaseCollisions
+	if c.opt.targetCI || c.opt.nameConv != nil {
+		w.OnBatch = c.checkNames
 	}
 	if c.opt.Delete {
 		w.OnDirDone = func(ctx context.Context, d *Entry, ds *DirState) {
@@ -97,12 +99,33 @@ func (c *Copier) warn(rel string, err error) {
 	c.log.Warn(rel, err)
 }
 
-// dropCaseCollisions skips names that would overwrite each other on a
-// case-insensitive target (e.g. "Report.txt" and "report.txt" going to SMB).
-func (c *Copier) dropCaseCollisions(ctx context.Context, d *Entry, batch []*Entry, ds *DirState) []*Entry {
+// checkNames converts legacy-charset names (-name-charset) and skips names
+// that cannot be created: names that convert to nothing valid or too long,
+// two source names that become one target name, and names that would
+// overwrite each other on a case-insensitive target (e.g. "Report.txt" and
+// "report.txt" going to SMB).
+func (c *Copier) checkNames(ctx context.Context, d *Entry, batch []*Entry, ds *DirState) []*Entry {
 	out := batch[:0]
 	for _, ch := range batch {
-		if other, ok := ds.Collision(filepath.Base(ch.Rel)); ok {
+		name := filepath.Base(ch.Rel)
+		if conv := c.opt.nameConv; conv != nil {
+			t, problem, changed := conv.check(name, ds.conv)
+			if problem != "" {
+				c.st.NameProblems.Add(1)
+				c.fail(ch.Rel, fmt.Errorf("skipped: %s", problem))
+				continue
+			}
+			if changed {
+				c.st.Renamed.Add(1)
+				c.log.Rename(ch.Rel, name)
+			}
+			name = t
+		}
+		if !c.opt.targetCI {
+			out = append(out, ch)
+			continue
+		}
+		if other, ok := ds.Collision(name); ok {
 			c.st.CaseCollisions.Add(1)
 			c.fail(ch.Rel, fmt.Errorf("skipped: name differs only by case from %q and the target is case-insensitive", other))
 			continue
@@ -200,7 +223,7 @@ func (c *Copier) maybeDelete(d *Entry, dst string, de os.DirEntry, ds *DirState)
 		}
 		// Not listed (or the directory was too large to track names in
 		// memory): confirm with the source before deleting anything.
-		if _, err := os.Lstat(filepath.Join(d.Path, name)); err == nil {
+		if srcHas(d.Path, name, c.opt.nameConv) {
 			return
 		}
 		if c.filter.Excluded(rel, de.IsDir()) {
@@ -400,7 +423,7 @@ func (c *Copier) copySymlink(e *Entry) {
 	dst := c.dst(e.Rel)
 	dfi, err := os.Lstat(dst)
 	if err == nil && dfi.Mode()&fs.ModeSymlink != 0 {
-		if cur, _ := os.Readlink(dst); cur == e.Link {
+		if cur, _ := os.Readlink(dst); cur == c.opt.nameConv.Link(e.Link) {
 			if err := c.reconcileMeta(e, dst, dfi); err != nil {
 				c.fail(e.Rel, err)
 			}
@@ -418,7 +441,7 @@ func (c *Copier) copySymlink(e *Entry) {
 			return
 		}
 	}
-	if err := os.Symlink(e.Link, dst); err != nil {
+	if err := os.Symlink(c.opt.nameConv.Link(e.Link), dst); err != nil {
 		c.fail(e.Rel, err)
 		return
 	}

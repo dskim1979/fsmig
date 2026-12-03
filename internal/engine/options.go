@@ -45,6 +45,9 @@ type Options struct {
 	PlanD    int
 	QoS      *QoS
 	targetCI bool // target file system is case-insensitive
+
+	NameCharset string    // legacy charset of source names (cp949); target names become UTF-8
+	nameConv    *NameConv // parsed NameCharset
 }
 
 // tmpPrefix marks in-flight files. They are renamed into place only after the
@@ -67,6 +70,13 @@ func (o *Options) Validate(needDst bool) error {
 	}
 	if o.TopN <= 0 {
 		o.TopN = 20
+	}
+	if o.NameCharset != "" {
+		c, err := NewNameConv(o.NameCharset)
+		if err != nil {
+			return err
+		}
+		o.nameConv = c
 	}
 	src, err := filepath.Abs(o.Src)
 	if err != nil {

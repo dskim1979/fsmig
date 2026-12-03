@@ -22,6 +22,7 @@ type Stats struct {
 	Verified, Mismatches, Missing, Extra atomic.Int64
 	DataBytesCompared                    atomic.Int64
 	CaseCollisions, BadNames             atomic.Int64
+	NonUTF8, Renamed, NameProblems       atomic.Int64 // -name-charset
 
 	transferred atomic.Int64 // bytes moved, live (for throughput)
 	start       time.Time
@@ -61,9 +62,12 @@ type Logger struct {
 	errs      []Record
 	diffs     []Record
 	warns     []Record
+	renames   []Record
+	conv      *NameConv // shows target spellings of converted names
 	errsTrunc bool
 	diffTrunc bool
 	warnTrunc bool
+	renTrunc  bool
 	stderrN   int
 }
 
@@ -98,7 +102,7 @@ func (l *Logger) write(level, msg string) {
 
 // Action logs a successful operation (shown on stdout with -v).
 func (l *Logger) Action(op, rel string) {
-	msg := op + " " + relSlash(rel)
+	msg := op + " " + l.disp(rel)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.write("INFO", msg)
@@ -114,7 +118,7 @@ func (l *Logger) Info(format string, a ...any) {
 }
 
 func (l *Logger) Warn(rel string, err error) {
-	msg := fmt.Sprintf("%s: %v", relSlash(rel), err)
+	msg := fmt.Sprintf("%s: %v", l.disp(rel), err)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.write("WARN", msg)
@@ -122,14 +126,14 @@ func (l *Logger) Warn(rel string, err error) {
 		fmt.Fprintln(os.Stderr, "warning:", msg)
 	}
 	if len(l.warns) < maxRecords {
-		l.warns = append(l.warns, Record{Path: displayRel(rel), Kind: "warning", Detail: err.Error()})
+		l.warns = append(l.warns, Record{Path: l.disp(rel), Kind: "warning", Detail: err.Error()})
 	} else {
 		l.warnTrunc = true
 	}
 }
 
 func (l *Logger) Error(rel string, err error) {
-	msg := fmt.Sprintf("%s: %v", displayRel(rel), err)
+	msg := fmt.Sprintf("%s: %v", l.disp(rel), err)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.write("ERROR", msg)
@@ -140,14 +144,14 @@ func (l *Logger) Error(rel string, err error) {
 	}
 	l.stderrN++
 	if len(l.errs) < maxRecords {
-		l.errs = append(l.errs, Record{Path: displayRel(rel), Kind: "error", Detail: err.Error()})
+		l.errs = append(l.errs, Record{Path: l.disp(rel), Kind: "error", Detail: err.Error()})
 	} else {
 		l.errsTrunc = true
 	}
 }
 
 func (l *Logger) Diff(rel, kind, detail string) {
-	msg := fmt.Sprintf("%s %s: %s", kind, displayRel(rel), detail)
+	msg := fmt.Sprintf("%s %s: %s", kind, l.disp(rel), detail)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.write("DIFF", msg)
@@ -155,7 +159,7 @@ func (l *Logger) Diff(rel, kind, detail string) {
 		fmt.Println(msg)
 	}
 	if len(l.diffs) < maxRecords {
-		l.diffs = append(l.diffs, Record{Path: displayRel(rel), Kind: kind, Detail: detail})
+		l.diffs = append(l.diffs, Record{Path: l.disp(rel), Kind: kind, Detail: detail})
 	} else {
 		l.diffTrunc = true
 	}
@@ -165,7 +169,25 @@ func displayRel(rel string) string {
 	if rel == "" {
 		return "."
 	}
-	return relSlash(rel)
+	return escapeName(relSlash(rel))
+}
+
+// disp shows rel as the target spelling when names are converted
+// (-name-charset), and with any non-UTF-8 bytes escaped as \xNN.
+func (l *Logger) disp(rel string) string { return displayRel(l.conv.Rel(rel)) }
+
+// Rename records that the entry at rel gets a new (UTF-8) name on the
+// target; original is the source name as stored.
+func (l *Logger) Rename(rel, original string) {
+	to := l.disp(rel)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.write("NAME", fmt.Sprintf("%s <- %s", to, escapeName(original)))
+	if len(l.renames) < maxRecords {
+		l.renames = append(l.renames, Record{Path: to, Kind: "renamed", Detail: escapeName(original)})
+	} else {
+		l.renTrunc = true
+	}
 }
 
 // progress prints a status line periodically until stop is closed.

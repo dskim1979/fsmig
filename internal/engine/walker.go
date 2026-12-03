@@ -41,6 +41,10 @@ type Walker struct {
 
 	TrackNames bool // keep child names in DirState (for extra-entry checks)
 	FoldNames  bool // detect case-only name collisions in DirState
+
+	// Conv converts legacy-charset names: DirState then tracks the target
+	// spellings, and exclude patterns match either spelling.
+	Conv *NameConv
 }
 
 var errSkipDir = errors.New("skip directory")
@@ -62,6 +66,7 @@ type DirState struct {
 	namesOver    bool
 	fold         map[string]string
 	FoldOverflow bool
+	conv         *convState
 }
 
 // Has reports whether the source directory listed name. known is false
@@ -173,6 +178,9 @@ func (w *Walker) visit(ctx context.Context, d *Entry, q *dirQueue, files chan<- 
 	if w.FoldNames {
 		ds.fold = map[string]string{}
 	}
+	if w.Conv != nil {
+		ds.conv = &convState{seen: map[string]string{}}
+	}
 	for {
 		des, rerr := f.ReadDir(readBatch)
 		if len(des) > 0 {
@@ -180,7 +188,8 @@ func (w *Walker) visit(ctx context.Context, d *Entry, q *dirQueue, files chan<- 
 			ds.Count += len(batch)
 			if ds.names != nil {
 				for _, c := range batch {
-					ds.names[filepath.Base(c.Rel)] = struct{}{}
+					n, _, _ := w.Conv.Name(filepath.Base(c.Rel))
+					ds.names[n] = struct{}{}
 				}
 				if len(ds.names) > maxTrackedNames {
 					ds.namesOver, ds.names = true, nil
@@ -226,7 +235,7 @@ func (w *Walker) statBatch(d *Entry, des []os.DirEntry) []*Entry {
 	keep := des[:0:0]
 	for _, de := range des {
 		rel := filepath.Join(d.Rel, de.Name())
-		if w.Filter.Excluded(rel, de.IsDir()) {
+		if w.Filter.Excluded(rel, de.IsDir()) || (w.Conv != nil && w.Filter.Excluded(w.Conv.Rel(rel), de.IsDir())) {
 			if w.Stats != nil && !isTmpName(de.Name()) {
 				w.Stats.Excluded.Add(1)
 			}

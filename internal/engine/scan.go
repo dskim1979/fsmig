@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 // Bucket is one histogram row.
@@ -95,6 +96,7 @@ type Scanner struct {
 }
 
 func NewScanner(opt *Options, st *Stats, log *Logger, f *Filter) *Scanner {
+	log.conv = opt.nameConv
 	return &Scanner{opt: opt, st: st, log: log, f: f, now: time.Now(),
 		dirs: map[string]*NamedStat{}, exts: map[string]*NamedStat{}, owners: map[uint32]*NamedStat{}, units: map[string]*NamedStat{}}
 }
@@ -123,6 +125,7 @@ func (s *Scanner) Run(ctx context.Context) error {
 	w := &Walker{
 		Root: s.opt.Src, Parallel: s.opt.Parallel, Filter: s.f, Stats: s.st, QoS: s.opt.QoS,
 		FoldNames: true,
+		Conv:      s.opt.nameConv,
 		OnDir: func(ctx context.Context, d *Entry) error {
 			s.observe(d)
 			return nil
@@ -157,14 +160,33 @@ func (s *Scanner) Run(ctx context.Context) error {
 // checkNames reports names that will not survive a move to Windows/SMB:
 // case-only differences and characters or names NTFS rejects.
 func (s *Scanner) checkNames(batch []*Entry, ds *DirState) {
-	for _, e := range batch {
-		if other, ok := ds.Collision(filepath.Base(e.Rel)); ok {
-			s.st.CaseCollisions.Add(1)
-			s.log.Diff(e.Rel, "case-collision", "differs only by case from "+other)
+	names := make([]string, len(batch))
+	for i, e := range batch {
+		names[i] = filepath.Base(e.Rel)
+		if !utf8.ValidString(names[i]) {
+			s.st.NonUTF8.Add(1)
+		}
+		if conv := s.opt.nameConv; conv != nil {
+			t, problem, changed := conv.check(names[i], ds.conv)
+			switch {
+			case problem != "":
+				s.st.NameProblems.Add(1)
+				s.log.Diff(e.Rel, "name-charset", problem)
+			case changed:
+				s.st.Renamed.Add(1)
+				s.log.Rename(e.Rel, names[i])
+			}
+			names[i] = t
 		}
 	}
-	for _, e := range batch {
-		if p := windowsNameProblem(filepath.Base(e.Rel)); p != "" {
+	for i, e := range batch {
+		if other, ok := ds.Collision(names[i]); ok {
+			s.st.CaseCollisions.Add(1)
+			s.log.Diff(e.Rel, "case-collision", "differs only by case from "+escapeName(other))
+		}
+	}
+	for i, e := range batch {
+		if p := windowsNameProblem(names[i]); p != "" {
 			s.st.BadNames.Add(1)
 			s.log.Diff(e.Rel, "windows-name", p)
 		}
@@ -236,8 +258,8 @@ func (s *Scanner) observe(e *Entry) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	add(s.dirs, top, e.Size)
-	add(s.exts, ext, e.Size)
+	add(s.dirs, s.log.disp(top), e.Size)
+	add(s.exts, escapeName(ext), e.Size)
 	if e.Sys.HasOwner {
 		o := s.owners[e.Sys.UID]
 		if o == nil {
@@ -248,9 +270,9 @@ func (s *Scanner) observe(e *Entry) {
 		o.Bytes += e.Size
 	}
 	if len(s.top) < s.opt.TopN {
-		heap.Push(&s.top, NamedStat{Name: relSlash(e.Rel), Files: 1, Bytes: e.Size})
+		heap.Push(&s.top, NamedStat{Name: s.log.disp(e.Rel), Files: 1, Bytes: e.Size})
 	} else if e.Size > s.top[0].Bytes {
-		s.top[0] = NamedStat{Name: relSlash(e.Rel), Files: 1, Bytes: e.Size}
+		s.top[0] = NamedStat{Name: s.log.disp(e.Rel), Files: 1, Bytes: e.Size}
 		heap.Fix(&s.top, 0)
 	}
 }

@@ -164,6 +164,16 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 {{end}}</tbody></table></div></details>
 {{end}}
 
+{{if .Renames}}
+<h2>이름 변환 — {{commas (len64 .Renames)}}건 ({{.Charset}} → UTF-8)</h2>
+<details class="card"><summary>원본 이름과 대상 이름 대응표 펼치기</summary>
+<p class="mut small">원본 이름은 바꾸지 않았습니다. 원본 이름의 \xNN은 UTF-8이 아닌 바이트를 16진수로 표시한 것입니다. 전환 뒤 옛 이름을 찾을 때 이 표를 쓰세요.</p>
+<div class="tools"><input type="search" data-search="renames" placeholder="이름 검색"><span class="mut small" data-count="renames"></span></div>
+<div class="scroll"><table id="renames"><thead><tr><th>대상 경로 (UTF-8)</th><th>원본 이름 (바이트)</th></tr></thead><tbody>
+{{range .Renames}}<tr><td class="path">{{.Path}}</td><td class="path mut">{{.Detail}}</td></tr>
+{{end}}</tbody></table></div></details>
+{{end}}
+
 {{if .Notes}}
 <h2>참고 사항</h2>
 <div class="card"><ul style="margin:0;padding-left:20px">{{range .Notes}}<li>{{.}}</li>{{end}}</ul></div>
@@ -190,7 +200,7 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
     }
     if(cnt) cnt.textContent=shown+' / '+rows.length+'건 표시';
   }
-  ['diffs','errors'].forEach(function(id){
+  ['diffs','errors','renames'].forEach(function(id){
     var sel=document.querySelector('[data-filter="'+id+'"]'), q=document.querySelector('[data-search="'+id+'"]');
     if(sel) sel.addEventListener('change',function(){apply(id)});
     if(q) q.addEventListener('input',function(){apply(id)});

@@ -190,7 +190,7 @@ before=$(srcls)
 expect "scan -name-charset" 0 scan -name-charset cp949 "$E/src"
 expect "copy -name-charset cp949" 0 copy -name-charset cp949 "$E/src" "$E/dst"
 check "target names are UTF-8" '[ -f "$E/dst/$U_DEPT/$U_MEET/${U_MEET}29.txt" ] && [ -f "$E/dst/$U_DEPT/$U_TTOM.txt" ] && [ -f "$E/dst/utf8/$U_MEET.txt" ]'
-check "symlink target converted" '[ "$(readlink "$E/dst/$U_DEPT/link")" = "$U_MEET" ]'
+check "symlink target converted" '[ "$(ls -l "$E/dst/$U_DEPT/link" | sed "s/.* -> //")" = "$U_MEET" ]'   # no readlink on AIX
 expect "verify -data -name-charset" 0 verify -data -name-charset cp949 "$E/src" "$E/dst"
 expect "sync -delete -name-charset (nothing to do)" 0 sync -delete -name-charset cp949 "$E/src" "$E/dst"
 check "sync deleted nothing" '[ "$(find "$E/dst" -type f | wc -l | tr -d " ")" = 32 ]'

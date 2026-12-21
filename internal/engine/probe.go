@@ -9,7 +9,7 @@ import (
 	"runtime"
 )
 
-// ProbeResult is printed by "fsmig probe -json" and consumed by "fsmig remote"
+// ProbeResult is printed by "nexus-nas probe -json" and consumed by "nexus-nas remote"
 // to check a host before any data is touched.
 type ProbeResult struct {
 	Version    string    `json:"version"`

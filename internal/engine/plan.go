@@ -54,7 +54,7 @@ func BuildPlan(src string, depth, nodes int, units map[string]*NamedStat, create
 		}
 		return list[i].name < list[j].name
 	})
-	p := &Plan{Tool: "fsmig", Source: src, Depth: depth, Nodes: nodes, Units: map[string]int{}, Created: created}
+	p := &Plan{Tool: Tool, Source: src, Depth: depth, Nodes: nodes, Units: map[string]int{}, Created: created}
 	load := make([]int64, nodes)
 	p.Load = make([]NodeLoad, nodes)
 	for i := range p.Load {

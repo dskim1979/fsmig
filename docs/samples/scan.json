@@ -1,13 +1,13 @@
 {
-  "tool": "fsmig",
-  "version": "1.2.0",
+  "tool": "nexus-nas",
+  "version": "1.4.0",
   "command": "scan",
   "host": "fileserver01",
   "platform": "linux/amd64",
   "source": "/mnt/old_nas/dept",
-  "start": "2026-12-02T06:30:24.177528097Z",
-  "end": "2026-12-02T06:30:24.184506441Z",
-  "elapsed_seconds": 0.006978347,
+  "start": "2026-12-21T22:03:59.649276042Z",
+  "end": "2026-12-21T22:03:59.653530058Z",
+  "elapsed_seconds": 0.004254038,
   "status": "ok",
   "counters": {
     "case_collisions": 1,
@@ -15,6 +15,7 @@
     "errors": 0,
     "excluded": 0,
     "files": 1377,
+    "non_utf8_names": 0,
     "source_bytes": 423802181,
     "special": 1,
     "symlinks": 0,
@@ -34,7 +35,7 @@
     "nodata": "false",
     "noperm": "false",
     "owner": "false",
-    "parallel": "16"
+    "parallel": "8"
   },
   "scan": {
     "size_histogram": [
@@ -163,12 +164,12 @@
         "bytes": 6050000
       },
       {
-        "name": "디자인팀/원본/시안_26.psd",
+        "name": "개발팀/빌드산출물/release-22.tar.gz",
         "files": 1,
         "bytes": 5900000
       },
       {
-        "name": "개발팀/빌드산출물/release-22.tar.gz",
+        "name": "디자인팀/원본/시안_26.psd",
         "files": 1,
         "bytes": 5900000
       },
@@ -198,12 +199,12 @@
         "bytes": 5450000
       },
       {
-        "name": "디자인팀/원본/시안_22.psd",
+        "name": "개발팀/빌드산출물/release-19.tar.gz",
         "files": 1,
         "bytes": 5300000
       },
       {
-        "name": "개발팀/빌드산출물/release-19.tar.gz",
+        "name": "디자인팀/원본/시안_22.psd",
         "files": 1,
         "bytes": 5300000
       },
@@ -309,20 +310,20 @@
     ],
     "top_owners": [
       {
-        "name": "fileadm (1000)",
+        "name": "fileadm (65534)",
         "files": 1377,
         "bytes": 423802181
       }
     ],
     "max_depth": 5,
-    "longest_path": 366,
+    "longest_path": 292,
     "hardlinked_files": 2,
     "sparse_files": 1,
     "empty_files": 1,
     "case_collisions": 1,
     "windows_incompatible_names": 3,
     "plan": {
-      "tool": "fsmig",
+      "tool": "nexus-nas",
       "source": "/mnt/old_nas/dept",
       "depth": 1,
       "nodes": 2,
@@ -347,7 +348,7 @@
           "bytes": 201938717
         }
       ],
-      "created": "2026-12-02T06:30:24Z"
+      "created": "2026-12-21T22:03:59Z"
     }
   },
   "differences": [
@@ -362,14 +363,14 @@
       "detail": "contains a character not allowed on Windows"
     },
     {
-      "path": "공용/CON.txt",
-      "kind": "windows-name",
-      "detail": "reserved device name on Windows"
-    },
-    {
       "path": "공용/메모.",
       "kind": "windows-name",
       "detail": "ends with a dot or space"
+    },
+    {
+      "path": "공용/CON.txt",
+      "kind": "windows-name",
+      "detail": "reserved device name on Windows"
     }
   ]
 }

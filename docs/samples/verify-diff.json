@@ -1,14 +1,14 @@
 {
-  "tool": "fsmig",
-  "version": "1.2.0",
+  "tool": "nexus-nas",
+  "version": "1.4.0",
   "command": "verify",
   "host": "fileserver01",
   "platform": "linux/amd64",
   "source": "/mnt/old_nas/dept",
   "target": "/mnt/new_nas/dept",
-  "start": "2026-12-02T06:30:25.564722642Z",
-  "end": "2026-12-02T06:30:25.719864481Z",
-  "elapsed_seconds": 0.155141841,
+  "start": "2026-12-21T22:04:00.823516213Z",
+  "end": "2026-12-21T22:04:00.9048573Z",
+  "elapsed_seconds": 0.081341087,
   "status": "differences found",
   "counters": {
     "data_bytes_compared": 423790567,
@@ -38,7 +38,7 @@
     "nodata": "false",
     "noperm": "false",
     "owner": "true",
-    "parallel": "16"
+    "parallel": "8"
   },
   "differences": [
     {
@@ -47,14 +47,14 @@
       "detail": "mtime"
     },
     {
+      "path": "인사팀/급여(잠김)/연봉표.xlsx",
+      "kind": "missing",
+      "detail": "file not in target"
+    },
+    {
       "path": "공용/문서",
       "kind": "mismatch",
       "detail": "mtime"
-    },
-    {
-      "path": "영업팀/2024/견적서/견적서_005.xlsx",
-      "kind": "mismatch",
-      "detail": "data"
     },
     {
       "path": "공용/문서/옛날_메모.txt",
@@ -62,14 +62,19 @@
       "detail": "only in target"
     },
     {
-      "path": "공용/문서/3",
-      "kind": "mismatch",
-      "detail": "mtime"
-    },
-    {
       "path": "영업팀/2025/견적서/견적서_신규.xlsx",
       "kind": "missing",
       "detail": "file not in target"
+    },
+    {
+      "path": "영업팀/2024/견적서/견적서_005.xlsx",
+      "kind": "mismatch",
+      "detail": "data"
+    },
+    {
+      "path": "공용/문서/3",
+      "kind": "mismatch",
+      "detail": "mtime"
     },
     {
       "path": "개발팀/src/모듈2/file_2.go",
@@ -85,18 +90,13 @@
       "path": "공용/문서/3/회의록_63.docx",
       "kind": "missing",
       "detail": "file not in target"
-    },
-    {
-      "path": "인사팀/급여(잠김)/연봉표.xlsx",
-      "kind": "missing",
-      "detail": "file not in target"
     }
   ],
   "warnings_list": [
     {
       "path": "개발팀/run/app.pipe",
       "kind": "warning",
-      "detail": "special file (fifo/socket/device) not copied by fsmig"
+      "detail": "special file (fifo/socket/device) not copied by nexus-nas"
     }
   ]
 }

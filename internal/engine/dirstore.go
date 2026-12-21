@@ -64,7 +64,7 @@ func (s *dirStore) add(e *Entry) {
 }
 
 func (s *dirStore) spill() error {
-	tmp, err := os.MkdirTemp("", "fsmig-dirs-")
+	tmp, err := os.MkdirTemp("", "nexus-nas-dirs-")
 	if err != nil {
 		return fmt.Errorf("spill directory list: %w", err)
 	}

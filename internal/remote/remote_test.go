@@ -90,14 +90,14 @@ func TestParseHosts(t *testing.T) {
 mig@nfs-a   src=/mnt/old dst=/mnt/new
 mig@nfs-b                       # node 1
 admin@winfs src=\\old\share dst=\\new\share os=windows arch=amd64
-root@aix01  bin=/usr/local/bin/fsmig
+root@aix01  bin=/usr/local/bin/nexus-nas
 `), 0o644)
 	h, err := ParseHosts(f)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(h) != 4 || h[0].Src != "/mnt/old" || h[1].Target != "mig@nfs-b" || h[2].Dst != `\\new\share` ||
-		h[2].OS != "windows" || h[3].Bin != "/usr/local/bin/fsmig" {
+		h[2].OS != "windows" || h[3].Bin != "/usr/local/bin/nexus-nas" {
 		t.Fatalf("%+v", h)
 	}
 	list, err := ParseHosts("a@x, b@y ,c")
@@ -167,12 +167,12 @@ func TestOrchestrationFakeSSH(t *testing.T) {
 		t.Skip("uses sh")
 	}
 	tmp := t.TempDir()
-	// build fsmig for this platform
-	bin := filepath.Join(tmp, "bin", "fsmig")
-	build := exec.Command("go", "build", "-o", bin, "fsmig")
+	// build nexus-nas for this platform
+	bin := filepath.Join(tmp, "bin", "nexus-nas")
+	build := exec.Command("go", "build", "-o", bin, ".")
 	build.Dir = filepath.Join("..", "..")
 	if out, err := build.CombinedOutput(); err != nil {
-		t.Skipf("cannot build fsmig: %v %s", err, out)
+		t.Skipf("cannot build nexus-nas: %v %s", err, out)
 	}
 	// The test binary's engine.Version must match the built one; it does (same source).
 	home := filepath.Join(tmp, "home")

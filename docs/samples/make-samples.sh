@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the sample reports in docs/samples from a synthetic department share.
 #
-#   sh docs/samples/make-samples.sh ./fsmig [WORKDIR]
+#   sh docs/samples/make-samples.sh ./nexus-nas [WORKDIR]
 #
 # The tree has Korean names and the usual migration problems (unreadable
 # folder, Windows-incompatible names, case-only collisions, a FIFO, a sparse
@@ -9,14 +9,14 @@
 # planted differences), sync, verify again and a 2-node remote copy, and
 # writes each report as JSON and as Korean HTML. Paths and the host name are
 # replaced with neutral ones (/mnt/old_nas/dept, fileserver01) by
-# re-rendering the JSON with "fsmig report".
+# re-rendering the JSON with "nexus-nas report".
 # Run as a normal user (the unreadable-folder error needs that).
 
 BIN=$1
-WORK=${2:-./fsmig-samples-work}
+WORK=${2:-./nexus-nas-samples-work}
 OUT=$(cd "$(dirname "$0")" && pwd)
 if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
-	echo "usage: sh $0 /path/to/fsmig [WORKDIR]" >&2
+	echo "usage: sh $0 /path/to/nexus-nas [WORKDIR]" >&2
 	exit 3
 fi
 case $BIN in /*) ;; *) BIN=$(pwd)/$BIN ;; esac
@@ -93,13 +93,13 @@ printf 'secret\n' >"$SRC/인사팀/급여(잠김)/연봉표.xlsx"
 # neutral paths in the published samples
 render() { # render NAME TITLE
 	sed -e "s#$SRC#/mnt/old_nas/dept#g" -e "s#$WORK/dst2#/mnt/new_nas/dept#g" -e "s#$DST#/mnt/new_nas/dept#g" \
-		-e "s#$WORK#/opt/fsmig#g" -e "s#^  \"host\": \"[^\"]*\"#  \"host\": \"fileserver01\"#" \
+		-e "s#$WORK#/opt/nexus-nas#g" -e "s#^  \"host\": \"[^\"]*\"#  \"host\": \"fileserver01\"#" \
 		-e "s#\"$(id -un) (#\"fileadm (#g" \
 		"$J/$1.json" >"$OUT/$1.json"
 	"$BIN" report -title "$2" "$OUT/$1.json" "$OUT/$1.html" >/dev/null
 	echo "   -> $OUT/$1.html"
 }
-run() { # run NAME fsmig-args...
+run() { # run NAME nexus-nas-args...
 	n=$1
 	shift
 	"$BIN" "$@" -progress 0 -report "$J/$n.json" >"$WORK/$n.out" 2>&1

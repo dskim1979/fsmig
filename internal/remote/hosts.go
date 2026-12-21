@@ -1,4 +1,4 @@
-// Package remote runs one fsmig command on many hosts over SSH: it deploys
+// Package remote runs one nexus-nas command on many hosts over SSH: it deploys
 // the matching binary, checks every host, runs all plan nodes at once,
 // streams their output, retries failures and merges the reports.
 package remote
@@ -16,10 +16,10 @@ import (
 //	migrator@nfs-a         src=/mnt/old dst=/mnt/new
 //	migrator@nfs-b
 //	admin@winfs01          src=\\old\share dst=\\new\share
-//	root@aix01             bin=/usr/local/bin/fsmig
+//	root@aix01             bin=/usr/local/bin/nexus-nas
 //
 // Keys: src, dst (paths differ per host), os, arch (skip detection),
-// bin (fsmig already installed there; no upload).
+// bin (nexus-nas already installed there; no upload).
 type Host struct {
 	Target        string
 	Src, Dst      string

@@ -1,4 +1,4 @@
-// fsmig — cross-platform file system migration tool (scan / copy / sync / verify).
+// MAKUS NEXUS NAS (nexus-nas, formerly fsmig) — cross-platform file system migration tool (scan / copy / sync / verify).
 package main
 
 import (
@@ -23,17 +23,17 @@ type multiFlag []string
 func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
 func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
-const usageText = `fsmig %s — file system migration tool (Unix / Windows)
+const usageText = `MAKUS NEXUS NAS (nexus-nas) %s — file system migration tool (Unix / Windows)
 
 usage:
-  fsmig scan   [options] SOURCE
-  fsmig copy   [options] SOURCE TARGET     baseline copy (restartable)
-  fsmig sync   [options] SOURCE TARGET     incremental update after copy
-  fsmig verify [options] SOURCE TARGET     compare target with source
-  fsmig remote [remote options] copy|sync|verify [options] SOURCE TARGET
-  fsmig probe  [-json] [-acl] SOURCE [TARGET]   check paths and privileges on this host
-  fsmig report [-title T] IN.json OUT.html      turn a JSON report into the HTML report
-  fsmig version
+  nexus-nas scan   [options] SOURCE
+  nexus-nas copy   [options] SOURCE TARGET     baseline copy (restartable)
+  nexus-nas sync   [options] SOURCE TARGET     incremental update after copy
+  nexus-nas verify [options] SOURCE TARGET     compare target with source
+  nexus-nas remote [remote options] copy|sync|verify [options] SOURCE TARGET
+  nexus-nas probe  [-json] [-acl] SOURCE [TARGET]   check paths and privileges on this host
+  nexus-nas report [-title T] IN.json OUT.html      turn a JSON report into the HTML report
+  nexus-nas version
 
 SOURCE/TARGET are directories: local paths, NFS mounts (/mnt/src),
 or SMB shares (\\server\share\dir on Windows).
@@ -47,7 +47,7 @@ common options:
   -progress DUR       progress interval, 0 = off (default 10s)
   -v                  print every action / difference
 
-throttling and time limits (all commands; fsmig remote passes them to every node):
+throttling and time limits (all commands; nexus-nas remote passes them to every node):
   -bwlimit RATE       bytes/s per process, e.g. 200M (not scan)
   -files-per-sec N    entries visited per second (protects NAS metadata performance)
   -schedule "RULES"   weekly QoS; first matching rule wins, rules separated by ';'
@@ -57,7 +57,7 @@ throttling and time limits (all commands; fsmig remote passes them to every node
   -stop-at HH:MM      stop cleanly at this local time ("YYYY-MM-DD HH:MM" also ok)
   -max-time DUR       stop cleanly after this long (e.g. 8h); rerun to continue
 
-file names (scan, copy, sync, verify; fsmig remote passes it to every node):
+file names (scan, copy, sync, verify; nexus-nas remote passes it to every node):
   -name-charset CS    source names are in CS (cp949, also accepted as euc-kr):
                       create them on the target as UTF-8. Names already in UTF-8
                       stay as they are; the source is only read. Use the same
@@ -105,18 +105,18 @@ scan:
 remote (run on many hosts over ssh; uses your ssh config, keys and known_hosts):
   -hosts FILE|LIST    hosts file (one ssh target per plan node, optional src= dst= os= arch= bin=)
                       or a comma-separated list: user@a,user@b
-  -plan FILE          plan from 'fsmig scan -plan-nodes N' (required for more than one host)
+  -plan FILE          plan from 'nexus-nas scan -plan-nodes N' (required for more than one host)
   -check              only detect, deploy and check every host, then stop
   -retries N          rerun a failed node N times; copies resume (default 2)
   -retry-wait DUR     pause between attempts (default 15s)
   -no-final-sync      skip the final single-host sync after a distributed copy/sync
-  -bin-dir DIR        where fsmig-VERSION-OS-ARCH binaries are (default: this binary for the
+  -bin-dir DIR        where nexus-nas-VERSION-OS-ARCH binaries are (default: this binary for the
                       same platform, else next to it or ./dist)
-  -out DIR            node logs and reports (default fsmig-run-TIMESTAMP)
+  -out DIR            node logs and reports (default nexus-nas-run-TIMESTAMP)
   -report FILE        merged report (.json or .html) with a per-node table
   -report-title TEXT  title shown at the top of the report
   -progress DUR       remote progress interval (default 15s)
-  -remote-dir DIR     working dir on hosts for binary, plan, reports (default ~/.fsmig)
+  -remote-dir DIR     working dir on hosts for binary, plan, reports (default ~/.nexus-nas)
   -ssh CMD, -scp CMD  client programs (default ssh, scp)
   -ssh-opt "OPTS"     extra options for ssh and scp, repeatable ("-o Port=2222", "-i key")
 
@@ -135,6 +135,17 @@ func defaultParallel() int {
 	return n
 }
 
+// invokedAs returns the program name for the version line. Scripts written for
+// fsmig (up to 1.3.0) parse "fsmig VERSION OS/ARCH", so a copy or link that
+// keeps the old name keeps answering with it.
+func invokedAs(arg0 string) string {
+	base := arg0[strings.LastIndexAny(arg0, `/\`)+1:]
+	if strings.HasPrefix(strings.ToLower(base), engine.LegacyTool) {
+		return engine.LegacyTool
+	}
+	return engine.Tool
+}
+
 func usage() { fmt.Fprintf(os.Stderr, usageText, engine.Version, defaultParallel()) }
 
 func main() { os.Exit(run(os.Args[1:])) }
@@ -147,12 +158,12 @@ func run(args []string) int {
 	cmd := args[0]
 	switch cmd {
 	case "version", "-version", "--version":
-		line := fmt.Sprintf("fsmig %s %s/%s", engine.Version, runtime.GOOS, runtime.GOARCH)
+		line := fmt.Sprintf("%s %s %s/%s", invokedAs(os.Args[0]), engine.Version, runtime.GOOS, runtime.GOARCH)
 		if len(args) > 1 && strings.TrimLeft(args[1], "-") == "hash" {
 			exe, err := os.Executable()
 			h, herr := engine.FileSHA256(exe)
 			if err != nil || herr != nil {
-				fmt.Fprintln(os.Stderr, "fsmig: cannot hash own binary:", err, herr)
+				fmt.Fprintln(os.Stderr, "nexus-nas: cannot hash own binary:", err, herr)
 				return 1
 			}
 			line += " sha256:" + h
@@ -250,7 +261,7 @@ func run(args []string) int {
 		opt.Dst = pos[1]
 	}
 	if err := opt.Validate(needDst); err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas:", err)
 		return 3
 	}
 	// Ownership: preserving needs privilege; comparing does not.
@@ -263,7 +274,7 @@ func run(args []string) int {
 	if bw != "" {
 		n, err := engine.ParseBytes(bw)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig: -bwlimit:", err)
+			fmt.Fprintln(os.Stderr, "nexus-nas: -bwlimit:", err)
 			return 3
 		}
 		opt.BWLimit = n
@@ -271,18 +282,18 @@ func run(args []string) int {
 	var sched *engine.Schedule
 	if schedule != "" {
 		if sched, err = engine.ParseSchedule(schedule); err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig: -schedule:", err)
+			fmt.Fprintln(os.Stderr, "nexus-nas: -schedule:", err)
 			return 3
 		}
 	}
 	if filesPerSec < 0 {
-		fmt.Fprintln(os.Stderr, "fsmig: -files-per-sec must be >= 0")
+		fmt.Fprintln(os.Stderr, "nexus-nas: -files-per-sec must be >= 0")
 		return 3
 	}
 	var deadline time.Time
 	if stopAt != "" {
 		if deadline, err = engine.ParseStopAt(stopAt, time.Now()); err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig:", err)
+			fmt.Fprintln(os.Stderr, "nexus-nas:", err)
 			return 3
 		}
 	}
@@ -294,46 +305,46 @@ func run(args []string) int {
 	if idmapFile != "" {
 		m, err := engine.LoadIDMap(idmapFile)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig: -idmap:", err)
+			fmt.Fprintln(os.Stderr, "nexus-nas: -idmap:", err)
 			return 3
 		}
 		opt.IDMap = m
 	}
 	if planFile != "" || node >= 0 {
 		if planFile == "" || node < 0 {
-			fmt.Fprintln(os.Stderr, "fsmig: -plan and -node must be given together")
+			fmt.Fprintln(os.Stderr, "nexus-nas: -plan and -node must be given together")
 			return 3
 		}
 		p, err := engine.LoadPlan(planFile)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig:", err)
+			fmt.Fprintln(os.Stderr, "nexus-nas:", err)
 			return 3
 		}
 		if opt.Part, err = engine.NewPartition(p, node); err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig:", err)
+			fmt.Fprintln(os.Stderr, "nexus-nas:", err)
 			return 3
 		}
 	}
 	if cmd == "scan" && opt.PlanN < 0 || opt.PlanD < 1 && opt.PlanN > 0 {
-		fmt.Fprintln(os.Stderr, "fsmig: -plan-nodes must be >= 1 and -plan-depth >= 1")
+		fmt.Fprintln(os.Stderr, "nexus-nas: -plan-nodes must be >= 1 and -plan-depth >= 1")
 		return 3
 	}
 
 	filter, err := engine.NewFilter(opt.Excludes)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig: bad -exclude pattern:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas: bad -exclude pattern:", err)
 		return 3
 	}
 	log, err := engine.NewLogger(opt.LogFile, opt.Verbose)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas:", err)
 		return 3
 	}
 	defer log.Close()
 
 	notes := engine.Preflight(opt)
 	if opt.Part != nil && cmd != "verify" {
-		notes = append(notes, "distributed run: when all nodes are done, run one final 'fsmig sync' without -plan to settle shared directory times")
+		notes = append(notes, "distributed run: when all nodes are done, run one final 'nexus-nas sync' without -plan to settle shared directory times")
 	}
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, "note:", n)
@@ -351,7 +362,7 @@ func run(args []string) int {
 		log.Info("%s", msg)
 	}
 
-	// SIGPIPE: the ssh session of "fsmig remote" went away. Stop like on
+	// SIGPIPE: the ssh session of "nexus-nas remote" went away. Stop like on
 	// Ctrl+C (in-flight temp files are removed) instead of dying mid-write.
 	base := context.Background()
 	if !deadline.IsZero() {
@@ -393,7 +404,7 @@ func run(args []string) int {
 	log.Info("end %s: %s", cmd, sum.Status)
 	if opt.Report != "" {
 		if rerr := sum.WriteReport(opt.Report); rerr != nil {
-			fmt.Fprintln(os.Stderr, "fsmig: report:", rerr)
+			fmt.Fprintln(os.Stderr, "nexus-nas: report:", rerr)
 		} else {
 			fmt.Println("report :", opt.Report)
 		}
@@ -407,7 +418,7 @@ func run(args []string) int {
 	case interrupted:
 		return 130
 	case err != nil:
-		fmt.Fprintln(os.Stderr, "fsmig:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas:", err)
 		return 1
 	case sum.Counters["errors"] > 0:
 		return 1
@@ -442,7 +453,7 @@ func runProbe(args []string) int {
 	acl := fl.Bool("acl", false, "")
 	pos, err := parseInterleaved(fl, args)
 	if err != nil || len(pos) < 1 || len(pos) > 2 {
-		fmt.Fprintln(os.Stderr, "usage: fsmig probe [-json] [-acl] SOURCE [TARGET]")
+		fmt.Fprintln(os.Stderr, "usage: nexus-nas probe [-json] [-acl] SOURCE [TARGET]")
 		return 3
 	}
 	dst := ""
@@ -453,7 +464,7 @@ func runProbe(args []string) int {
 	if *asJSON {
 		json.NewEncoder(os.Stdout).Encode(r)
 	} else {
-		fmt.Printf("fsmig %s on %s (%s/%s), privileged: %v\n", r.Version, r.Host, r.OS, r.Arch, r.Privileged)
+		fmt.Printf("nexus-nas %s on %s (%s/%s), privileged: %v\n", r.Version, r.Host, r.OS, r.Arch, r.Privileged)
 		for _, c := range []engine.PathCheck{r.Src, r.Dst} {
 			if c.Path != "" {
 				fmt.Printf("  %-40s ok=%v exists=%v writable=%v %s\n", c.Path, c.OK, c.Exists, c.Writable, c.Error)
@@ -490,7 +501,7 @@ func runRemote(args []string) int {
 	fl.StringVar(&cfg.SSH.SSHCmd, "ssh", "ssh", "")
 	fl.StringVar(&cfg.SSH.SCPCmd, "scp", "scp", "")
 	fl.Var(&sshOpts, "ssh-opt", "")
-	fl.StringVar(&cfg.RemoteDir, "remote-dir", ".fsmig", "")
+	fl.StringVar(&cfg.RemoteDir, "remote-dir", ".nexus-nas", "")
 	if err := fl.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -499,7 +510,7 @@ func runRemote(args []string) int {
 	}
 	rest := fl.Args()
 	if hosts == "" || len(rest) < 3 {
-		fmt.Fprintln(os.Stderr, "usage: fsmig remote -hosts FILE [-plan plan.json] [remote options] copy|sync|verify [options] SOURCE TARGET")
+		fmt.Fprintln(os.Stderr, "usage: nexus-nas remote -hosts FILE [-plan plan.json] [remote options] copy|sync|verify [options] SOURCE TARGET")
 		return 3
 	}
 	if cfg.Progress <= 0 {
@@ -510,7 +521,7 @@ func runRemote(args []string) int {
 	}
 	h, err := remote.ParseHosts(hosts)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig remote: -hosts:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas remote: -hosts:", err)
 		return 3
 	}
 	cfg.Hosts = h
@@ -525,7 +536,7 @@ func runRemote(args []string) int {
 }
 
 // runReport converts a JSON report (from -report x.json, a remote node, or
-// fsmig-run-*/summary.json) into the HTML report, or re-titles it.
+// nexus-nas-run-*/summary.json) into the HTML report, or re-titles it.
 func runReport(args []string) int {
 	fl := flag.NewFlagSet("report", flag.ContinueOnError)
 	fl.Usage = usage
@@ -538,19 +549,19 @@ func runReport(args []string) int {
 		return 3
 	}
 	if len(pos) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: fsmig report [-title TEXT] IN.json OUT.html|OUT.json")
+		fmt.Fprintln(os.Stderr, "usage: nexus-nas report [-title TEXT] IN.json OUT.html|OUT.json")
 		return 3
 	}
 	sum, err := engine.LoadSummary(pos[0])
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig report:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas report:", err)
 		return 1
 	}
 	if *title != "" {
 		sum.Title = *title
 	}
 	if err := sum.WriteReport(pos[1]); err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig report:", err)
+		fmt.Fprintln(os.Stderr, "nexus-nas report:", err)
 		return 1
 	}
 	fmt.Println("report :", pos[1])

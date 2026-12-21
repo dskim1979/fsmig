@@ -1,6 +1,9 @@
+/nexus-nas
+/nexus-nas.exe
 /fsmig
 /fsmig.exe
 /dist/
 /release/
+nexus-nas-run-*/
 fsmig-run-*/
 *.log

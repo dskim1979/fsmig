@@ -22,7 +22,7 @@ var reportTmpl = template.Must(template.New("r").Funcs(template.FuncMap{
 
 const reportHTML = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="generator" content="fsmig {{.S.Version}}">
+<meta name="generator" content="{{.Product}} {{.S.Version}}">
 <title>{{.Title}}</title>
 <style>
 :root{--bg:#f6f6f3;--fg:#1c1c1a;--mut:#6b6b65;--card:#fff;--line:#e2e1dc;--soft:#efeee9;
@@ -73,7 +73,7 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 </style></head><body><main>
 
 <header>
-<div class="mut small">fsmig {{.S.Version}} · {{.CmdKo}} ({{.S.Command}}) 결과 보고서</div>
+<div class="mut small">{{.Product}} {{.S.Version}} · {{.CmdKo}} ({{.S.Command}}) 결과 보고서</div>
 <h1>{{.Title}}</h1>
 <div class="mut">{{.S.Source}}{{if .S.Target}} → {{.S.Target}}{{end}}</div>
 </header>
@@ -185,7 +185,7 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 <div class="card"><h3 style="margin-top:0">실행 옵션</h3><table>{{range .Options}}<tr><td>{{.K}}</td><td>{{.V}}</td></tr>{{end}}</table></div>
 </div>
 
-<footer>fsmig {{.S.Version}}로 생성 · 보고서 작성 {{.Generated}} · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (fsmig report 로 다시 HTML 변환 가능)</footer>
+<footer>{{.Product}} {{.S.Version}}로 생성 · 보고서 작성 {{.Generated}} · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (nexus-nas report 로 다시 HTML 변환 가능)</footer>
 </main>
 <script>
 (function(){

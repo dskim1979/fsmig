@@ -1,4 +1,4 @@
-# fsmig -idmap 예시. 한 줄에 규칙 하나, '#' 뒤는 주석입니다.
+# nxnas -idmap 예시. 한 줄에 규칙 하나, '#' 뒤는 주석입니다.
 # copy / sync / verify 에 같은 파일을 주면, verify 도 변환된 값을 기준으로 비교합니다.
 
 # --- Unix (NFS) : 소유자와 POSIX ACL 항목 안의 uid/gid 를 함께 변환 ---

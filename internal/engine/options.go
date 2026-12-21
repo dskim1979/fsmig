@@ -53,6 +53,8 @@ type Options struct {
 // tmpPrefix marks in-flight files. They are renamed into place only after the
 // data is fully written, so an interrupted run never leaves a partial file
 // that looks complete.
+// The prefix keeps the pre-1.4 name on purpose: leftovers of an interrupted older
+// run must still be recognised, and older and newer builds may share a target.
 const tmpPrefix = ".fsmig-tmp-"
 
 func (o *Options) Validate(needDst bool) error {

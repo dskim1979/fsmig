@@ -53,6 +53,7 @@ type rptVerdict struct {
 }
 
 type reportView struct {
+	Product   string
 	S         *Summary
 	Title     string
 	CmdKo     string
@@ -229,7 +230,7 @@ func detailKo(kind, detail string) string {
 	switch {
 	case detail == "only in target":
 		return "원본에는 없고 대상에만 있습니다"
-	case strings.Contains(detail, "leftover fsmig temp file"):
+	case strings.Contains(detail, "leftover nxnas temp file"), strings.Contains(detail, "leftover fsmig temp file"):
 		return "중단된 실행이 남긴 임시 파일입니다. sync -delete로 정리됩니다"
 	case strings.HasSuffix(detail, " not in target"):
 		k := strings.TrimSuffix(detail, " not in target")
@@ -288,7 +289,7 @@ var noteRules = []struct {
 	{"SeBackupPrivilege not held", "SeBackupPrivilege가 없어 읽기 권한이 없는 파일은 실패합니다. 관리자 또는 Backup Operators로 실행하세요."},
 	{"SeRestorePrivilege not held", "SeRestorePrivilege가 없어 파일 소유자를 유지하지 않습니다."},
 	{"SeSecurityPrivilege not held", "SeSecurityPrivilege가 없어 감사 ACL(SACL)은 복사하지 않습니다."},
-	{"distributed run: when all nodes are done", "분산 실행: 모든 노드가 끝나면 -plan 없이 'fsmig sync'를 한 번 더 실행해 공유 디렉터리 시각을 맞추세요."},
+	{"distributed run: when all nodes are done", "분산 실행: 모든 노드가 끝나면 -plan 없이 'nxnas sync'를 한 번 더 실행해 공유 디렉터리 시각을 맞추세요."},
 }
 
 func noteKo(n string) string {
@@ -328,7 +329,7 @@ func statusKo(st string) (label, class string) {
 	return st, "warn"
 }
 
-// exitFor maps a status to the process exit code fsmig returns for it.
+// exitFor maps a status to the process exit code nxnas returns for it.
 func exitFor(s *Summary) int {
 	st := s.Status
 	switch {
@@ -413,10 +414,10 @@ func buildView(s *Summary, now time.Time) *reportView {
 	if c == nil {
 		c = map[string]int64{}
 	}
-	v := &reportView{S: s, CmdKo: or2(cmdKo[s.Command], s.Command), Generated: now.Format("2006-01-02 15:04:05")}
+	v := &reportView{Product: Product, S: s, CmdKo: or2(cmdKo[s.Command], s.Command), Generated: now.Format("2006-01-02 15:04:05")}
 	v.Title = s.Title
 	if v.Title == "" {
-		v.Title = "fsmig " + v.CmdKo + " 보고서"
+		v.Title = Product + " " + v.CmdKo + " 보고서"
 	}
 	dry := s.Options["dry_run"] == "true"
 	remote := len(s.Nodes) > 0 || s.Platform == "remote"
@@ -431,7 +432,7 @@ func buildView(s *Summary, now time.Time) *reportView {
 		rptKV{K: "종료", V: s.End.Format("2006-01-02 15:04:05")},
 		rptKV{K: "소요 시간", V: durKo(s.Seconds)},
 		rptKV{K: "실행 호스트", V: s.Host + " (" + s.Platform + ")"},
-		rptKV{K: "fsmig 버전", V: s.Version})
+		rptKV{K: Product + " 버전", V: s.Version})
 	if dry {
 		v.Info = append(v.Info, rptKV{K: "모드", V: "시험 실행(-dry-run): 대상은 바뀌지 않았습니다"})
 	}
@@ -678,7 +679,7 @@ func buildView(s *Summary, now time.Time) *reportView {
 			"Windows 기본 경로 한도(260자)를 넘습니다. 대상이 Windows면 긴 경로 지원을 켜야 합니다.")
 		chk("최대 디렉터리 깊이", fmt.Sprint(sc.MaxDepth), sc.MaxDepth > 64, "warn", "", "매우 깊은 트리입니다. 일부 도구·백업 소프트웨어가 처리하지 못할 수 있습니다.")
 		chk("특수 파일 (FIFO·소켓·장치)", commas(c["special"]), c["special"] > 0, "warn", "없음.",
-			"fsmig는 특수 파일을 복사하지 않고 경고로 남깁니다. 필요하면 대상에서 다시 만드세요.")
+			Product+"는 특수 파일을 복사하지 않고 경고로 남깁니다. 필요하면 대상에서 다시 만드세요.")
 		chk("sparse 파일", commas(sc.Sparse), sc.Sparse > 0, "warn", "없음.",
 			"대상에서는 논리 크기만큼 공간을 차지할 수 있습니다. 대상 용량을 여유 있게 잡으세요.")
 		chk("하드링크된 파일", commas(sc.Hardlinked), false, "", "copy가 같은 실행 안에서 하드링크를 유지합니다.", "")

@@ -123,7 +123,7 @@ func (v *Verifier) checkExtras(ctx context.Context, d *Entry, ds *DirState) {
 				// never part of a finished copy: left by an interrupted run
 				// (or a copy is still running); sync -delete removes it
 				v.st.Extra.Add(1)
-				v.log.Diff(rel, "extra", "leftover fsmig temp file (interrupted run); sync -delete removes it")
+				v.log.Diff(rel, "extra", "leftover nxnas temp file (interrupted run); sync -delete removes it")
 				continue
 			}
 			if v.filter.Excluded(rel, de.IsDir()) {
@@ -151,7 +151,7 @@ func (v *Verifier) onEntry(ctx context.Context, e *Entry) {
 		// copy/sync skip fifos, sockets and device files with a warning;
 		// report them the same way instead of as a difference
 		v.st.Warnings.Add(1)
-		v.log.Warn(e.Rel, errors.New("special file (fifo/socket/device) not copied by fsmig"))
+		v.log.Warn(e.Rel, errors.New("special file (fifo/socket/device) not copied by nxnas"))
 		return
 	}
 	if errors.Is(err, fs.ErrNotExist) {

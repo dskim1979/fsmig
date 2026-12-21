@@ -1,6 +1,9 @@
+/nxnas
+/nxnas.exe
 /fsmig
 /fsmig.exe
 /dist/
 /release/
+nxnas-run-*/
 fsmig-run-*/
 *.log

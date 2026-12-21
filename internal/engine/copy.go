@@ -563,7 +563,7 @@ func isTmpName(name string) bool { return strings.HasPrefix(name, tmpPrefix) }
 func isOwnTmp(name string) bool { return strings.HasPrefix(name, tmpPrefix+runID) }
 
 // staleTmpAge: a temp file of another run that has not been written for this
-// long is treated as left over. A live fsmig writes its temp file at least
+// long is treated as left over. A live nxnas writes its temp file at least
 // every few seconds; this only protects other runs writing the same target
 // at the same time (e.g. distributed nodes).
 const staleTmpAge = 5 * time.Second

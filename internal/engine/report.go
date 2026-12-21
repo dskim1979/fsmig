@@ -10,7 +10,17 @@ import (
 	"time"
 )
 
-var Version = "1.3.0"
+var Version = "1.4.0"
+
+const (
+	// Product is the brand name shown in reports.
+	Product = "MAKUS NEXUS NAS"
+	// Tool is the executable name; it is also written to plans and JSON reports.
+	Tool = "nxnas"
+	// LegacyTool is the name used up to 1.3.0. Plans, JSON reports, binaries
+	// and temp files carrying it are still accepted.
+	LegacyTool = "fsmig"
+)
 
 // Summary is the machine-readable result of a run.
 type Summary struct {
@@ -53,7 +63,7 @@ type NodeResult struct {
 func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes []string, start time.Time, runErr error) *Summary {
 	host, _ := os.Hostname()
 	end := time.Now()
-	s := &Summary{Tool: "fsmig", Title: opt.ReportTitle, Version: Version, Command: opt.Command, Host: host,
+	s := &Summary{Tool: Tool, Title: opt.ReportTitle, Version: Version, Command: opt.Command, Host: host,
 		Platform: runtime.GOOS + "/" + runtime.GOARCH, Source: opt.Src, Target: opt.Dst,
 		Start: start, End: end, Seconds: end.Sub(start).Seconds(), Scan: scan, Notes: notes}
 	c := map[string]int64{
@@ -127,7 +137,7 @@ func BuildSummary(opt *Options, st *Stats, log *Logger, scan *ScanResult, notes 
 }
 
 func (s *Summary) Print(w io.Writer) {
-	fmt.Fprintf(w, "\n== fsmig %s: %s ==\n", s.Command, s.Status)
+	fmt.Fprintf(w, "\n== %s %s: %s ==\n", Tool, s.Command, s.Status)
 	fmt.Fprintf(w, "source : %s\n", s.Source)
 	if s.Target != "" {
 		fmt.Fprintf(w, "target : %s\n", s.Target)
@@ -221,10 +231,10 @@ func LoadSummary(path string) (*Summary, error) {
 	}
 	s := &Summary{}
 	if err := json.Unmarshal(b, s); err != nil {
-		return nil, fmt.Errorf("%s: not an fsmig JSON report: %w", path, err)
+		return nil, fmt.Errorf("%s: not an nxnas JSON report: %w", path, err)
 	}
-	if s.Tool != "fsmig" || s.Command == "" {
-		return nil, fmt.Errorf("%s: not an fsmig JSON report", path)
+	if (s.Tool != Tool && s.Tool != LegacyTool) || s.Command == "" {
+		return nil, fmt.Errorf("%s: not an nxnas JSON report", path)
 	}
 	return s, nil
 }

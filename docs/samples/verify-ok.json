@@ -1,14 +1,14 @@
 {
-  "tool": "fsmig",
-  "version": "1.2.0",
+  "tool": "nxnas",
+  "version": "1.4.0",
   "command": "verify",
   "host": "fileserver01",
   "platform": "linux/amd64",
   "source": "/mnt/old_nas/dept",
   "target": "/mnt/new_nas/dept",
-  "start": "2026-12-02T06:30:25.907016856Z",
-  "end": "2026-12-02T06:30:26.01226088Z",
-  "elapsed_seconds": 0.105244029,
+  "start": "2026-12-21T22:04:00.98597265Z",
+  "end": "2026-12-21T22:04:01.046869186Z",
+  "elapsed_seconds": 0.06089655,
   "status": "ok",
   "counters": {
     "data_bytes_compared": 423832185,
@@ -38,13 +38,13 @@
     "nodata": "false",
     "noperm": "false",
     "owner": "true",
-    "parallel": "16"
+    "parallel": "8"
   },
   "warnings_list": [
     {
       "path": "개발팀/run/app.pipe",
       "kind": "warning",
-      "detail": "special file (fifo/socket/device) not copied by fsmig"
+      "detail": "special file (fifo/socket/device) not copied by nxnas"
     }
   ]
 }

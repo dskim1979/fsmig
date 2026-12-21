@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 VERSION=$(sed -n 's/^var Version = "\(.*\)"/\1/p' internal/engine/report.go)
-NAME=fsmig-$VERSION
+NAME=nxnas-$VERSION
 OUT=release/$NAME
 
 echo "== test"
@@ -17,11 +17,11 @@ echo "== build"
 echo "== package $OUT"
 rm -rf "release/$NAME" "release/$NAME.zip" "release/$NAME.tar.gz"
 mkdir -p "$OUT/examples"
-cp dist/fsmig-"$VERSION"-* "$OUT/"
+cp dist/nxnas-"$VERSION"-* "$OUT/"
 cp README.md USER_GUIDE.md CHANGES.md "$OUT/"
 cp examples/* "$OUT/examples/"
 mkdir -p "$OUT/test" && cp test/acceptance.sh "$OUT/test/"
-(cd "$OUT" && sha256sum fsmig-* > SHA256SUMS)
+(cd "$OUT" && sha256sum nxnas-* > SHA256SUMS)
 
 (cd release && tar czf "$NAME.tar.gz" "$NAME")
 python3 - "$NAME" <<'EOF'
@@ -33,7 +33,7 @@ with zipfile.ZipFile(name + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(files):
             p = os.path.join(root, f)
             info = zipfile.ZipInfo.from_file(p)
-            if f.startswith("fsmig-") and not f.endswith(".exe"):
+            if f.startswith("nxnas-") and not f.endswith(".exe"):
                 info.external_attr = 0o100755 << 16  # keep Unix binaries executable
             with open(p, "rb") as fh:
                 z.writestr(info, fh.read(), zipfile.ZIP_DEFLATED)

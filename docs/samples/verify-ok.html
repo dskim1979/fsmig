@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="generator" content="fsmig 1.2.0">
+<meta name="generator" content="MAKUS NEXUS NAS 1.4.0">
 <title>최종 정합성 검증 — 전환 승인용</title>
 <style>
 :root{--bg:#f6f6f3;--fg:#1c1c1a;--mut:#6b6b65;--card:#fff;--line:#e2e1dc;--soft:#efeee9;
@@ -51,7 +51,7 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 </style></head><body><main>
 
 <header>
-<div class="mut small">fsmig 1.2.0 · 정합성 검증 (verify) 결과 보고서</div>
+<div class="mut small">MAKUS NEXUS NAS 1.4.0 · 정합성 검증 (verify) 결과 보고서</div>
 <h1>최종 정합성 검증 — 전환 승인용</h1>
 <div class="mut">/mnt/old_nas/dept → /mnt/new_nas/dept</div>
 </header>
@@ -63,10 +63,10 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 </section>
 
 <h2>작업 정보</h2>
-<div class="card"><dl class="info"><dt>작업</dt><dd>정합성 검증 (verify)</dd><dt>원본</dt><dd>/mnt/old_nas/dept</dd><dt>대상</dt><dd>/mnt/new_nas/dept</dd><dt>시작</dt><dd>2026-12-02 06:30:25</dd><dt>종료</dt><dd>2026-12-02 06:30:26</dd><dt>소요 시간</dt><dd>1초 미만</dd><dt>실행 호스트</dt><dd>fileserver01 (linux/amd64)</dd><dt>fsmig 버전</dt><dd>1.2.0</dd></dl></div>
+<div class="card"><dl class="info"><dt>작업</dt><dd>정합성 검증 (verify)</dd><dt>원본</dt><dd>/mnt/old_nas/dept</dd><dt>대상</dt><dd>/mnt/new_nas/dept</dd><dt>시작</dt><dd>2026-12-21 22:04:00</dd><dt>종료</dt><dd>2026-12-21 22:04:01</dd><dt>소요 시간</dt><dd>1초 미만</dd><dt>실행 호스트</dt><dd>fileserver01 (linux/amd64)</dd><dt>MAKUS NEXUS NAS 버전</dt><dd>1.4.0</dd></dl></div>
 
 <h2>핵심 지표</h2>
-<div class="grid"><div class="kpi ok"><div class="l">일치율</div><div class="v">100.0%</div><div class="s">1,451 / 1,451 항목</div></div><div class="kpi "><div class="l">불일치</div><div class="v">0</div></div><div class="kpi "><div class="l">대상에 없음</div><div class="v">0</div></div><div class="kpi "><div class="l">대상에만 있음</div><div class="v">0</div></div><div class="kpi "><div class="l">내용 비교</div><div class="v">404.2 MiB</div><div class="s">3.8 GiB/s</div></div><div class="kpi "><div class="l">오류</div><div class="v">0</div></div><div class="kpi warn"><div class="l">경고</div><div class="v">1</div></div></div>
+<div class="grid"><div class="kpi ok"><div class="l">일치율</div><div class="v">100.0%</div><div class="s">1,451 / 1,451 항목</div></div><div class="kpi "><div class="l">불일치</div><div class="v">0</div></div><div class="kpi "><div class="l">대상에 없음</div><div class="v">0</div></div><div class="kpi "><div class="l">대상에만 있음</div><div class="v">0</div></div><div class="kpi "><div class="l">내용 비교</div><div class="v">404.2 MiB</div><div class="s">6.5 GiB/s</div></div><div class="kpi "><div class="l">오류</div><div class="v">0</div></div><div class="kpi warn"><div class="l">경고</div><div class="v">1</div></div></div>
 
 
 
@@ -82,8 +82,10 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 <h2>경고 — 1건</h2>
 <details class="card"><summary>경고 목록 펼치기</summary>
 <div class="scroll"><table><thead><tr><th>경로</th><th>내용</th></tr></thead><tbody>
-<tr><td class="path">개발팀/run/app.pipe</td><td>특수 파일(FIFO·소켓·장치)이라 복사하지 않았습니다<div class="mut small">special file (fifo/socket/device) not copied by fsmig</div></td></tr>
+<tr><td class="path">개발팀/run/app.pipe</td><td>특수 파일(FIFO·소켓·장치)이라 복사하지 않았습니다<div class="mut small">special file (fifo/socket/device) not copied by nxnas</div></td></tr>
 </tbody></table></div></details>
+
+
 
 
 
@@ -91,10 +93,10 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 <h2>상세 집계와 실행 옵션</h2>
 <div class="two">
 <div class="card"><h3 style="margin-top:0">전체 집계</h3><table><tr><td>파일</td><td class="n">1,378</td></tr><tr><td>디렉터리</td><td class="n">73</td></tr><tr><td>심볼릭 링크</td><td class="n">0</td></tr><tr><td>특수 파일 (FIFO·소켓·장치)</td><td class="n">1</td></tr><tr><td>원본 파일 용량</td><td class="n">404.2 MiB (423,832,185 B)</td></tr><tr><td>제외됨 (-exclude)</td><td class="n">0</td></tr><tr><td>일치</td><td class="n">1,451</td></tr><tr><td>불일치</td><td class="n">0</td></tr><tr><td>대상에 없음</td><td class="n">0</td></tr><tr><td>대상에만 있음</td><td class="n">0</td></tr><tr><td>내용 비교한 용량</td><td class="n">404.2 MiB (423,832,185 B)</td></tr><tr><td>오류</td><td class="n">0</td></tr><tr><td>경고</td><td class="n">1</td></tr></table></div>
-<div class="card"><h3 style="margin-top:0">실행 옵션</h3><table><tr><td>동시 작업 수 (-parallel)</td><td>16</td></tr><tr><td>제외 패턴 (-exclude)</td><td>없음</td></tr><tr><td>ACL·확장 속성 (-acl)</td><td>예</td></tr><tr><td>대체 데이터 스트림 (-ads)</td><td>아니오</td></tr><tr><td>소유자 유지·비교</td><td>예</td></tr><tr><td>권한 무시 (-noperm)</td><td>아니오</td></tr><tr><td>원본에 없는 대상 삭제 (-delete)</td><td>아니오</td></tr><tr><td>메타데이터만 (-nodata)</td><td>아니오</td></tr><tr><td>내용 비교 후 재복사 (-checksum)</td><td>아니오</td></tr><tr><td>내용 비교 (-data)</td><td>예</td></tr><tr><td>시험 실행 (-dry-run)</td><td>아니오</td></tr><tr><td>수정 시각 허용 오차</td><td>없음 (정확히 같아야 함)</td></tr><tr><td>대역폭 제한 (-bwlimit)</td><td>제한 없음</td></tr></table></div>
+<div class="card"><h3 style="margin-top:0">실행 옵션</h3><table><tr><td>동시 작업 수 (-parallel)</td><td>8</td></tr><tr><td>제외 패턴 (-exclude)</td><td>없음</td></tr><tr><td>ACL·확장 속성 (-acl)</td><td>예</td></tr><tr><td>대체 데이터 스트림 (-ads)</td><td>아니오</td></tr><tr><td>소유자 유지·비교</td><td>예</td></tr><tr><td>권한 무시 (-noperm)</td><td>아니오</td></tr><tr><td>원본에 없는 대상 삭제 (-delete)</td><td>아니오</td></tr><tr><td>메타데이터만 (-nodata)</td><td>아니오</td></tr><tr><td>내용 비교 후 재복사 (-checksum)</td><td>아니오</td></tr><tr><td>내용 비교 (-data)</td><td>예</td></tr><tr><td>시험 실행 (-dry-run)</td><td>아니오</td></tr><tr><td>수정 시각 허용 오차</td><td>없음 (정확히 같아야 함)</td></tr><tr><td>대역폭 제한 (-bwlimit)</td><td>제한 없음</td></tr></table></div>
 </div>
 
-<footer>fsmig 1.2.0로 생성 · 보고서 작성 2026-12-02 06:30:26 · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (fsmig report 로 다시 HTML 변환 가능)</footer>
+<footer>MAKUS NEXUS NAS 1.4.0로 생성 · 보고서 작성 2026-12-21 22:04:01 · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (nxnas report 로 다시 HTML 변환 가능)</footer>
 </main>
 <script>
 (function(){
@@ -109,7 +111,7 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
     }
     if(cnt) cnt.textContent=shown+' / '+rows.length+'건 표시';
   }
-  ['diffs','errors'].forEach(function(id){
+  ['diffs','errors','renames'].forEach(function(id){
     var sel=document.querySelector('[data-filter="'+id+'"]'), q=document.querySelector('[data-search="'+id+'"]');
     if(sel) sel.addEventListener('change',function(){apply(id)});
     if(q) q.addEventListener('input',function(){apply(id)});

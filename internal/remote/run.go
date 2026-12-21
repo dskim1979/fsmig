@@ -40,7 +40,7 @@ type Config struct {
 	RemoteDir   string // working dir on hosts; relative = under the ssh user's home
 }
 
-// Exit codes beyond the ones fsmig itself uses.
+// Exit codes beyond the ones nxnas itself uses.
 const (
 	ExitNodeFailure = 4
 	ExitTimeLimit   = 5 // a node stopped at -stop-at/-max-time; rerun to continue
@@ -82,17 +82,17 @@ func Run(ctx context.Context, cfg *Config) int {
 	}
 	r := &runner{cfg: cfg, runID: time.Now().Format("20060102-150405"), out: &printer{w: cfg.Stdout}}
 	if cfg.RemoteDir == "" {
-		cfg.RemoteDir = ".fsmig"
+		cfg.RemoteDir = ".nxnas"
 	}
 	if cfg.OutDir == "" {
-		cfg.OutDir = "fsmig-run-" + r.runID
+		cfg.OutDir = "nxnas-run-" + r.runID
 	}
 	if err := r.init(); err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig remote:", err)
+		fmt.Fprintln(os.Stderr, "nxnas remote:", err)
 		return 3
 	}
 	if err := os.MkdirAll(cfg.OutDir, 0o755); err != nil {
-		fmt.Fprintln(os.Stderr, "fsmig remote:", err)
+		fmt.Fprintln(os.Stderr, "nxnas remote:", err)
 		return 3
 	}
 	start := time.Now()
@@ -102,7 +102,7 @@ func Run(ctx context.Context, cfg *Config) int {
 		nodes[i] = &node{idx: i, label: fmt.Sprintf("n%d", i), host: h, src: or(h.Src, cfg.Src), dst: or(h.Dst, cfg.Dst)}
 	}
 
-	r.out.say("== preparing %d host(s): detect platform, deploy fsmig %s, check paths ==", len(nodes), engine.Version)
+	r.out.say("== preparing %d host(s): detect platform, deploy nxnas %s, check paths ==", len(nodes), engine.Version)
 	each(nodes, func(n *node) { n.prepErr = r.prepare(ctx, n) })
 	ok := r.printChecks(nodes)
 	if !ok {
@@ -133,7 +133,7 @@ func Run(ctx context.Context, cfg *Config) int {
 	}
 	if cfg.Report != "" {
 		if err := sum.WriteReport(cfg.Report); err != nil {
-			fmt.Fprintln(os.Stderr, "fsmig remote: report:", err)
+			fmt.Fprintln(os.Stderr, "nxnas remote: report:", err)
 		} else {
 			fmt.Fprintln(cfg.Stdout, "report :", cfg.Report)
 		}
@@ -165,7 +165,7 @@ func (r *runner) init() error {
 		}
 		r.plan = p
 	} else if len(cfg.Hosts) > 1 {
-		return errors.New("several hosts need a plan: create one with 'fsmig scan -plan-nodes N' and pass -plan")
+		return errors.New("several hosts need a plan: create one with 'nxnas scan -plan-nodes N' and pass -plan")
 	}
 	for i := 0; i < len(cfg.Args); i++ {
 		a := cfg.Args[i]
@@ -205,7 +205,7 @@ func (r *runner) remoteReport(label string) string {
 	return r.cfg.RemoteDir + "/report-" + r.runID + "-" + label + ".json"
 }
 
-// prepare detects the platform, makes sure the right fsmig version is there,
+// prepare detects the platform, makes sure the right nxnas version is there,
 // probes the paths and uploads plan/idmap files.
 func (r *runner) prepare(ctx context.Context, n *node) error {
 	m, _ := r.targetMu.LoadOrStore(n.host.Target, &sync.Mutex{})
@@ -223,7 +223,7 @@ func (r *runner) prepare(ctx context.Context, n *node) error {
 	if _, code, err := s.Output(ctx, n.host.Target, n.plat.MkdirCmd(r.cfg.RemoteDir)); err != nil || code != 0 {
 		return fmt.Errorf("create %s: exit %d %v", r.cfg.RemoteDir, code, err)
 	}
-	want := fmt.Sprintf("fsmig %s %s/%s", engine.Version, n.plat.OS, n.plat.Arch)
+	want := fmt.Sprintf("%s %s/%s", engine.Version, n.plat.OS, n.plat.Arch)
 	if n.host.Bin != "" {
 		n.exec = n.plat.Quote(n.host.Bin)
 	} else {
@@ -238,7 +238,7 @@ func (r *runner) prepare(ctx context.Context, n *node) error {
 			return err
 		}
 		// same version string is not enough: rebuilt binaries must match exactly
-		if v, _, _ := s.Output(ctx, n.host.Target, n.exec+" version -hash"); strings.TrimSpace(v) != want+" sha256:"+sum {
+		if v, _, _ := s.Output(ctx, n.host.Target, n.exec+" version -hash"); versionOf(v) != want+" sha256:"+sum {
 			if err := s.Put(ctx, n.host.Target, local, r.cfg.RemoteDir+"/"+name); err != nil {
 				return err
 			}
@@ -252,8 +252,8 @@ func (r *runner) prepare(ctx context.Context, n *node) error {
 	if err != nil || code != 0 {
 		return fmt.Errorf("run %s: exit %d %v", n.exec, code, err)
 	}
-	if strings.TrimSpace(v) != want {
-		return fmt.Errorf("version mismatch: remote reports %q, need %q", strings.TrimSpace(v), want)
+	if versionOf(v) != want {
+		return fmt.Errorf("version mismatch: remote reports %q, need %q", strings.TrimSpace(v), engine.Tool+" "+want)
 	}
 
 	probe := []string{"probe", "-json"}
@@ -291,24 +291,37 @@ func (r *runner) prepare(ctx context.Context, n *node) error {
 	return nil
 }
 
+// versionOf strips the program name from "nxnas version" output. A binary
+// installed under its old name (bin=.../fsmig) reports itself as "fsmig ...".
+func versionOf(out string) string {
+	out = strings.TrimSpace(out)
+	for _, t := range []string{engine.Tool, engine.LegacyTool} {
+		if v, ok := strings.CutPrefix(out, t+" "); ok {
+			return v
+		}
+	}
+	return out
+}
+
 func binaryName(p Platform) string {
 	ext := ""
 	if p.Windows() {
 		ext = ".exe"
 	}
-	return fmt.Sprintf("fsmig-%s-%s-%s%s", engine.Version, p.OS, p.Arch, ext)
+	return fmt.Sprintf("%s-%s-%s-%s%s", engine.Tool, engine.Version, p.OS, p.Arch, ext)
 }
 
 // findBinary locates the local build for a remote platform: this executable
-// when the platform matches, otherwise fsmig-VERSION-OS-ARCH in -bin-dir,
+// when the platform matches, otherwise nxnas-VERSION-OS-ARCH in -bin-dir,
 // next to this executable, or in ./dist.
 func (r *runner) findBinary(p Platform) (string, error) {
 	exe, _ := os.Executable()
 	name := binaryName(p)
+	legacy := engine.LegacyTool + strings.TrimPrefix(name, engine.Tool)
 	if r.cfg.BinDir != "" { // an explicit -bin-dir wins
-		for _, n := range []string{name, "fsmig"} {
+		for _, n := range []string{name, legacy, engine.Tool, engine.LegacyTool} {
 			f := filepath.Join(r.cfg.BinDir, n)
-			if n == "fsmig" && (p.OS != runtime.GOOS || p.Arch != runtime.GOARCH) {
+			if (n == engine.Tool || n == engine.LegacyTool) && (p.OS != runtime.GOOS || p.Arch != runtime.GOARCH) {
 				continue
 			}
 			if fi, err := os.Stat(f); err == nil && fi.Mode().IsRegular() {
@@ -325,13 +338,16 @@ func (r *runner) findBinary(p Platform) (string, error) {
 	}
 	if exe != "" {
 		d := filepath.Dir(exe)
-		dirs = append(dirs, d, filepath.Join(d, "dist"), filepath.Join(d, "..", "share", "fsmig", "dist"))
+		dirs = append(dirs, d, filepath.Join(d, "dist"), filepath.Join(d, "..", "share", engine.Tool, "dist"),
+			filepath.Join(d, "..", "share", engine.LegacyTool, "dist"))
 	}
 	dirs = append(dirs, "dist")
 	for _, d := range dirs {
-		f := filepath.Join(d, name)
-		if fi, err := os.Stat(f); err == nil && fi.Mode().IsRegular() {
-			return f, nil
+		for _, n := range []string{name, legacy} {
+			f := filepath.Join(d, n)
+			if fi, err := os.Stat(f); err == nil && fi.Mode().IsRegular() {
+				return f, nil
+			}
 		}
 	}
 	return "", fmt.Errorf("no local binary %s for %s/%s (searched %s; build with ./build.sh or pass -bin-dir)",
@@ -446,7 +462,7 @@ func exitCode(nodes []*node, final *node) int {
 func (r *runner) combine(nodes []*node, final *node, start time.Time) *engine.Summary {
 	host, _ := os.Hostname()
 	end := time.Now()
-	s := &engine.Summary{Tool: "fsmig", Title: r.cfg.ReportTitle, Version: engine.Version, Command: r.cfg.Command,
+	s := &engine.Summary{Tool: engine.Tool, Title: r.cfg.ReportTitle, Version: engine.Version, Command: r.cfg.Command,
 		Host: fmt.Sprintf("%s (controller, %d nodes)", host, len(nodes)), Platform: "remote",
 		Source: r.cfg.Src, Target: r.cfg.Dst, Start: start, End: end, Seconds: end.Sub(start).Seconds(),
 		Counters: map[string]int64{}, Options: map[string]string{"nodes": fmt.Sprint(len(nodes)),

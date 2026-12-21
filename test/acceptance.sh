@@ -1,20 +1,20 @@
 #!/bin/sh
-# nexus-nas acceptance test — runs on any Unix (Linux, AIX, Solaris, FreeBSD, macOS).
+# nxnas acceptance test — runs on any Unix (Linux, AIX, Solaris, FreeBSD, macOS).
 #
-#   sh acceptance.sh ./nexus-nas-1.4.0-linux-amd64 [WORKDIR]
+#   sh acceptance.sh ./nxnas-1.4.0-linux-amd64 [WORKDIR]
 #
-# Creates test data under WORKDIR (default ./nexus-nas-acceptance), runs the
+# Creates test data under WORKDIR (default ./nxnas-acceptance), runs the
 # copy / sync / verify / QoS scenarios and prints PASS or FAIL for each.
 # Only WORKDIR is touched; it is deleted at the start of every run.
 # Run as root to also test ownership (chown) preservation.
 #
-# Optional: NEXUS_NAS_SSH_HOST=user@host  also runs a "remote -check" against
+# Optional: NXNAS_SSH_HOST=user@host  also runs a "remote -check" against
 #           that host (key-based ssh must already work).
 
 BIN=$1
-WORK=${2:-./nexus-nas-acceptance}
+WORK=${2:-./nxnas-acceptance}
 if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
-	echo "usage: sh $0 /path/to/nexus-nas-binary [WORKDIR]" >&2
+	echo "usage: sh $0 /path/to/nxnas-binary [WORKDIR]" >&2
 	exit 3
 fi
 case $BIN in /*) ;; *) BIN=$(pwd)/$BIN ;; esac
@@ -28,7 +28,7 @@ FAIL=0
 rm -rf "$WORK"
 mkdir -p "$SRC" "$DST" "$LOG" || exit 1
 
-# expect NAME WANTED_EXIT_CODE nexus-nas-args...
+# expect NAME WANTED_EXIT_CODE nxnas-args...
 expect() {
 	name=$1 want=$2
 	shift 2
@@ -218,10 +218,10 @@ if [ -n "$HAVE_ACL" ]; then
 	check "ACL entries still translated after sync" '[ "$(getfacl -R -p -n "$WORK/idm/dst" 2>/dev/null | grep -c "user:2001:")" = 20 ]'
 fi
 
-NEXUS_NAS_SSH_HOST=${NEXUS_NAS_SSH_HOST:-$FSMIG_SSH_HOST} # old variable name still works
-if [ -n "$NEXUS_NAS_SSH_HOST" ]; then
-	echo "== 10. remote preflight on $NEXUS_NAS_SSH_HOST"
-	expect "remote -check" 0 remote -hosts "$NEXUS_NAS_SSH_HOST" -bin-dir "$(dirname "$BIN")" -check copy "$SRC" "$DST"
+NXNAS_SSH_HOST=${NXNAS_SSH_HOST:-$FSMIG_SSH_HOST} # old variable name still works
+if [ -n "$NXNAS_SSH_HOST" ]; then
+	echo "== 10. remote preflight on $NXNAS_SSH_HOST"
+	expect "remote -check" 0 remote -hosts "$NXNAS_SSH_HOST" -bin-dir "$(dirname "$BIN")" -check copy "$SRC" "$DST"
 fi
 
 echo

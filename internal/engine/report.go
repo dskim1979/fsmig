@@ -16,7 +16,7 @@ const (
 	// Product is the brand name shown in reports.
 	Product = "MAKUS NEXUS NAS"
 	// Tool is the executable name; it is also written to plans and JSON reports.
-	Tool = "nexus-nas"
+	Tool = "nxnas"
 	// LegacyTool is the name used up to 1.3.0. Plans, JSON reports, binaries
 	// and temp files carrying it are still accepted.
 	LegacyTool = "fsmig"
@@ -231,10 +231,10 @@ func LoadSummary(path string) (*Summary, error) {
 	}
 	s := &Summary{}
 	if err := json.Unmarshal(b, s); err != nil {
-		return nil, fmt.Errorf("%s: not a nexus-nas JSON report: %w", path, err)
+		return nil, fmt.Errorf("%s: not an nxnas JSON report: %w", path, err)
 	}
 	if (s.Tool != Tool && s.Tool != LegacyTool) || s.Command == "" {
-		return nil, fmt.Errorf("%s: not a nexus-nas JSON report", path)
+		return nil, fmt.Errorf("%s: not an nxnas JSON report", path)
 	}
 	return s, nil
 }

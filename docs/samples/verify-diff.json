@@ -1,5 +1,5 @@
 {
-  "tool": "nexus-nas",
+  "tool": "nxnas",
   "version": "1.4.0",
   "command": "verify",
   "host": "fileserver01",
@@ -96,7 +96,7 @@
     {
       "path": "개발팀/run/app.pipe",
       "kind": "warning",
-      "detail": "special file (fifo/socket/device) not copied by nexus-nas"
+      "detail": "special file (fifo/socket/device) not copied by nxnas"
     }
   ]
 }

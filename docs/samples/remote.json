@@ -1,5 +1,5 @@
 {
-  "tool": "nexus-nas",
+  "tool": "nxnas",
   "version": "1.4.0",
   "command": "copy",
   "host": "fileserver01",
@@ -31,7 +31,7 @@
   "options": {
     "args": "-acl",
     "nodes": "2",
-    "plan": "/opt/nexus-nas/plan.json",
+    "plan": "/opt/nxnas/plan.json",
     "run_id": "20261221-220401"
   },
   "notes": [

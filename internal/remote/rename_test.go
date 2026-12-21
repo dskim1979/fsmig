@@ -11,7 +11,7 @@ import (
 
 func TestVersionOf(t *testing.T) {
 	for in, want := range map[string]string{
-		"nexus-nas 1.4.0 linux/amd64\n": "1.4.0 linux/amd64", "fsmig 1.4.0 linux/amd64\r\n": "1.4.0 linux/amd64",
+		"nxnas 1.4.0 linux/amd64\n": "1.4.0 linux/amd64", "fsmig 1.4.0 linux/amd64\r\n": "1.4.0 linux/amd64",
 		"other 1.4.0 linux/amd64": "other 1.4.0 linux/amd64", "": "",
 	} {
 		if got := versionOf(in); got != want {
@@ -36,8 +36,8 @@ func TestFindBinaryLegacyName(t *testing.T) {
 	touch("fsmig-" + engine.Version + "-aix-ppc64")
 	check(here, "fsmig")
 	check(aix, "fsmig-"+engine.Version+"-aix-ppc64")
-	touch("nexus-nas")
-	touch("nexus-nas-" + engine.Version + "-aix-ppc64")
-	check(here, "nexus-nas")
-	check(aix, "nexus-nas-"+engine.Version+"-aix-ppc64")
+	touch("nxnas")
+	touch("nxnas-" + engine.Version + "-aix-ppc64")
+	check(here, "nxnas")
+	check(aix, "nxnas-"+engine.Version+"-aix-ppc64")
 }

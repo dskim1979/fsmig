@@ -1,5 +1,5 @@
 {
-  "tool": "nexus-nas",
+  "tool": "nxnas",
   "version": "1.4.0",
   "command": "scan",
   "host": "fileserver01",
@@ -323,7 +323,7 @@
     "case_collisions": 1,
     "windows_incompatible_names": 3,
     "plan": {
-      "tool": "nexus-nas",
+      "tool": "nxnas",
       "source": "/mnt/old_nas/dept",
       "depth": 1,
       "nodes": 2,

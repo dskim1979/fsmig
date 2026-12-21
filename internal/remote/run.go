@@ -40,7 +40,7 @@ type Config struct {
 	RemoteDir   string // working dir on hosts; relative = under the ssh user's home
 }
 
-// Exit codes beyond the ones nexus-nas itself uses.
+// Exit codes beyond the ones nxnas itself uses.
 const (
 	ExitNodeFailure = 4
 	ExitTimeLimit   = 5 // a node stopped at -stop-at/-max-time; rerun to continue
@@ -82,17 +82,17 @@ func Run(ctx context.Context, cfg *Config) int {
 	}
 	r := &runner{cfg: cfg, runID: time.Now().Format("20060102-150405"), out: &printer{w: cfg.Stdout}}
 	if cfg.RemoteDir == "" {
-		cfg.RemoteDir = ".nexus-nas"
+		cfg.RemoteDir = ".nxnas"
 	}
 	if cfg.OutDir == "" {
-		cfg.OutDir = "nexus-nas-run-" + r.runID
+		cfg.OutDir = "nxnas-run-" + r.runID
 	}
 	if err := r.init(); err != nil {
-		fmt.Fprintln(os.Stderr, "nexus-nas remote:", err)
+		fmt.Fprintln(os.Stderr, "nxnas remote:", err)
 		return 3
 	}
 	if err := os.MkdirAll(cfg.OutDir, 0o755); err != nil {
-		fmt.Fprintln(os.Stderr, "nexus-nas remote:", err)
+		fmt.Fprintln(os.Stderr, "nxnas remote:", err)
 		return 3
 	}
 	start := time.Now()
@@ -102,7 +102,7 @@ func Run(ctx context.Context, cfg *Config) int {
 		nodes[i] = &node{idx: i, label: fmt.Sprintf("n%d", i), host: h, src: or(h.Src, cfg.Src), dst: or(h.Dst, cfg.Dst)}
 	}
 
-	r.out.say("== preparing %d host(s): detect platform, deploy nexus-nas %s, check paths ==", len(nodes), engine.Version)
+	r.out.say("== preparing %d host(s): detect platform, deploy nxnas %s, check paths ==", len(nodes), engine.Version)
 	each(nodes, func(n *node) { n.prepErr = r.prepare(ctx, n) })
 	ok := r.printChecks(nodes)
 	if !ok {
@@ -133,7 +133,7 @@ func Run(ctx context.Context, cfg *Config) int {
 	}
 	if cfg.Report != "" {
 		if err := sum.WriteReport(cfg.Report); err != nil {
-			fmt.Fprintln(os.Stderr, "nexus-nas remote: report:", err)
+			fmt.Fprintln(os.Stderr, "nxnas remote: report:", err)
 		} else {
 			fmt.Fprintln(cfg.Stdout, "report :", cfg.Report)
 		}
@@ -165,7 +165,7 @@ func (r *runner) init() error {
 		}
 		r.plan = p
 	} else if len(cfg.Hosts) > 1 {
-		return errors.New("several hosts need a plan: create one with 'nexus-nas scan -plan-nodes N' and pass -plan")
+		return errors.New("several hosts need a plan: create one with 'nxnas scan -plan-nodes N' and pass -plan")
 	}
 	for i := 0; i < len(cfg.Args); i++ {
 		a := cfg.Args[i]
@@ -205,7 +205,7 @@ func (r *runner) remoteReport(label string) string {
 	return r.cfg.RemoteDir + "/report-" + r.runID + "-" + label + ".json"
 }
 
-// prepare detects the platform, makes sure the right nexus-nas version is there,
+// prepare detects the platform, makes sure the right nxnas version is there,
 // probes the paths and uploads plan/idmap files.
 func (r *runner) prepare(ctx context.Context, n *node) error {
 	m, _ := r.targetMu.LoadOrStore(n.host.Target, &sync.Mutex{})
@@ -291,7 +291,7 @@ func (r *runner) prepare(ctx context.Context, n *node) error {
 	return nil
 }
 
-// versionOf strips the program name from "nexus-nas version" output. A binary
+// versionOf strips the program name from "nxnas version" output. A binary
 // installed under its old name (bin=.../fsmig) reports itself as "fsmig ...".
 func versionOf(out string) string {
 	out = strings.TrimSpace(out)
@@ -312,7 +312,7 @@ func binaryName(p Platform) string {
 }
 
 // findBinary locates the local build for a remote platform: this executable
-// when the platform matches, otherwise nexus-nas-VERSION-OS-ARCH in -bin-dir,
+// when the platform matches, otherwise nxnas-VERSION-OS-ARCH in -bin-dir,
 // next to this executable, or in ./dist.
 func (r *runner) findBinary(p Platform) (string, error) {
 	exe, _ := os.Executable()

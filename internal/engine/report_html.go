@@ -185,7 +185,7 @@ footer{margin-top:36px;color:var(--mut);font-size:12px;border-top:1px solid var(
 <div class="card"><h3 style="margin-top:0">실행 옵션</h3><table>{{range .Options}}<tr><td>{{.K}}</td><td>{{.V}}</td></tr>{{end}}</table></div>
 </div>
 
-<footer>{{.Product}} {{.S.Version}}로 생성 · 보고서 작성 {{.Generated}} · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (nexus-nas report 로 다시 HTML 변환 가능)</footer>
+<footer>{{.Product}} {{.S.Version}}로 생성 · 보고서 작성 {{.Generated}} · 원본 데이터는 같은 실행의 -report 파일.json 으로도 저장할 수 있습니다 (nxnas report 로 다시 HTML 변환 가능)</footer>
 </main>
 <script>
 (function(){

@@ -8,7 +8,7 @@ rm -rf dist && mkdir -p dist
 for t in $TARGETS; do
 	os=${t%/*}; arch=${t#*/}
 	ext=""; [ "$os" = windows ] && ext=".exe"
-	out="dist/nexus-nas-$VERSION-$os-$arch$ext"
+	out="dist/nxnas-$VERSION-$os-$arch$ext"
 	CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
 		-ldflags "-s -w -X fsmig/internal/engine.Version=$VERSION" -o "$out" .
 	echo "built $out"

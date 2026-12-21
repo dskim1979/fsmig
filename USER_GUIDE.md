@@ -1,34 +1,34 @@
 # MAKUS NEXUS NAS 사용 설명서 (v1.4.0)
 
-MAKUS NEXUS NAS(`nexus-nas`)는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
+MAKUS NEXUS NAS(`nxnas`)는 NAS와 파일 서버의 데이터를 **조사(scan) → 복사(copy) → 증분 동기화(sync) → 검증(verify)** 순서로 이전하는 도구입니다.
 Linux, AIX, Solaris, FreeBSD, macOS, Windows에서 같은 명령어로 동작하며, 실행 파일 하나만 있으면 됩니다.
 
 ---
 
 ## 1. 준비 (설치 필요 없음)
 
-nexus-nas는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리나 런타임이 필요 없으므로, 해당 OS용 파일 하나를 서버에 복사해서 바로 실행합니다.
+nxnas는 **설치하지 않는 단일 실행 파일**입니다. 라이브러리나 런타임이 필요 없으므로, 해당 OS용 파일 하나를 서버에 복사해서 바로 실행합니다.
 
 ### 배포 폴더 구성
 
 ```
-nexus-nas-1.4.0/
-├── nexus-nas-1.4.0-linux-amd64          Linux x86_64
-├── nexus-nas-1.4.0-linux-arm64          Linux ARM64
-├── nexus-nas-1.4.0-linux-ppc64le        Linux POWER
-├── nexus-nas-1.4.0-linux-s390x          Linux on IBM Z
-├── nexus-nas-1.4.0-aix-ppc64            AIX
-├── nexus-nas-1.4.0-solaris-amd64        Solaris x86
-├── nexus-nas-1.4.0-illumos-amd64        illumos (OmniOS 등)
-├── nexus-nas-1.4.0-freebsd-amd64        FreeBSD
-├── nexus-nas-1.4.0-darwin-amd64         macOS Intel
-├── nexus-nas-1.4.0-darwin-arm64         macOS Apple Silicon
-├── nexus-nas-1.4.0-windows-amd64.exe    Windows x64
-├── nexus-nas-1.4.0-windows-arm64.exe    Windows ARM64
-├── SHA256SUMS                       무결성 확인용
-├── USER_GUIDE.md                    이 문서
+nxnas-1.4.0/
+├── nxnas-1.4.0-linux-amd64              Linux x86_64
+├── nxnas-1.4.0-linux-arm64              Linux ARM64
+├── nxnas-1.4.0-linux-ppc64le            Linux POWER
+├── nxnas-1.4.0-linux-s390x              Linux on IBM Z
+├── nxnas-1.4.0-aix-ppc64                AIX
+├── nxnas-1.4.0-solaris-amd64            Solaris x86
+├── nxnas-1.4.0-illumos-amd64            illumos (OmniOS 등)
+├── nxnas-1.4.0-freebsd-amd64            FreeBSD
+├── nxnas-1.4.0-darwin-amd64             macOS Intel
+├── nxnas-1.4.0-darwin-arm64             macOS Apple Silicon
+├── nxnas-1.4.0-windows-amd64.exe        Windows x64
+├── nxnas-1.4.0-windows-arm64.exe        Windows ARM64
+├── SHA256SUMS                           무결성 확인용
+├── USER_GUIDE.md                        이 문서
 ├── README.md
-└── examples/                        hosts, idmap 예시
+└── examples/                            hosts, idmap 예시
 ```
 
 어떤 파일인지 모르겠다면 Unix에서 `uname -sm`을 실행해 보세요.
@@ -37,39 +37,39 @@ nexus-nas-1.4.0/
 ### Unix에서 실행
 
 ```sh
-cp nexus-nas-1.4.0-linux-amd64 /tmp/nexus-nas     # 원하는 위치에, 원하는 이름으로 복사
-chmod +x /tmp/nexus-nas
-/tmp/nexus-nas version
+cp nxnas-1.4.0-linux-amd64 /tmp/nxnas     # 원하는 위치에, 원하는 이름으로 복사
+chmod +x /tmp/nxnas
+/tmp/nxnas version
 ```
 
-이름을 바꾸지 않고 `./nexus-nas-1.4.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
-이 문서의 예시는 편의상 `nexus-nas`라고 적었습니다.
+이름을 바꾸지 않고 `./nxnas-1.4.0-linux-amd64 scan ...`처럼 그대로 실행해도 됩니다.
+이 문서의 예시는 편의상 `nxnas`라고 적었습니다.
 
-**fsmig(1.3.0 이하)를 쓰던 서버:** 실행 파일 이름이 `nexus-nas`로 바뀌었지만 명령과 옵션은 같습니다. `fsmig`를 부르는 기존 스크립트는 옛 이름으로 링크를 만들면 그대로 동작합니다.
+**fsmig(1.3.0 이하)를 쓰던 서버:** 실행 파일 이름이 `nxnas`로 바뀌었지만 명령과 옵션은 같습니다. `fsmig`를 부르는 기존 스크립트는 옛 이름으로 링크를 만들면 그대로 동작합니다.
 
 ```sh
-ln -sf /usr/local/bin/nexus-nas /usr/local/bin/fsmig    # Windows는 nexus-nas.exe를 fsmig.exe로 복사
+ln -sf /usr/local/bin/nxnas /usr/local/bin/fsmig    # Windows는 nxnas.exe를 fsmig.exe로 복사
 ```
 
 ### Windows에서 실행
 
-`nexus-nas-1.4.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `nexus-nas.exe`로 이름을 바꿉니다).
+`nxnas-1.4.0-windows-amd64.exe`를 원하는 폴더에 복사합니다(필요하면 `nxnas.exe`로 이름을 바꿉니다).
 그다음 **관리자 권한 명령 프롬프트**에서 실행합니다.
 
 ```bat
-C:\tools\nexus-nas.exe version
+C:\tools\nxnas.exe version
 ```
 
-### 여러 서버를 원격으로 실행할 때 (`nexus-nas remote`)
+### 여러 서버를 원격으로 실행할 때 (`nxnas remote`)
 
 컨트롤러 서버에 **배포 폴더를 통째로 복사**하고, 그 폴더 안의 실행 파일로 `remote`를 실행합니다.
 
 ```sh
-cd nexus-nas-1.4.0
-./nexus-nas-1.4.0-linux-amd64 remote -hosts hosts.txt ...
+cd nxnas-1.4.0
+./nxnas-1.4.0-linux-amd64 remote -hosts hosts.txt ...
 ```
 
-`remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.nexus-nas/`에 자동으로 복사한 뒤 실행합니다.
+`remote`는 같은 폴더에서 각 원격 서버의 OS에 맞는 실행 파일을 찾아, 원격 서버의 `~/.nxnas/`에 자동으로 복사한 뒤 실행합니다.
 원격 서버에도 미리 설치할 것이 없습니다.
 
 ### 무결성 확인 (선택)
@@ -87,7 +87,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 ### 1단계: 사전 조사
 
 ```sh
-nexus-nas scan -report scan.html /mnt/old/vol1
+nxnas scan -report scan.html /mnt/old/vol1
 ```
 
 - 전체 용량과 파일 수, 크기별·수정 시각별 분포, 큰 파일과 큰 디렉터리를 보여 줍니다.
@@ -97,7 +97,7 @@ nexus-nas scan -report scan.html /mnt/old/vol1
 ### 2단계: 베이스라인 복사
 
 ```sh
-nexus-nas copy -acl -log copy.log -report copy.html /mnt/old/vol1 /mnt/new/vol1
+nxnas copy -acl -log copy.log -report copy.html /mnt/old/vol1 /mnt/new/vol1
 ```
 
 - 전체 데이터를 병렬로 복사합니다. 권한, 시각, 심볼릭 링크, 하드링크, sparse 파일을 그대로 보존합니다.
@@ -108,7 +108,7 @@ nexus-nas copy -acl -log copy.log -report copy.html /mnt/old/vol1 /mnt/new/vol1
 ### 3단계: 증분 동기화 (컷오버 전까지 반복)
 
 ```sh
-nexus-nas sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
+nxnas sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
 ```
 
 - 바뀐 파일만 복사합니다. 권한만 바뀐 파일은 데이터를 다시 복사하지 않고 메타데이터만 갱신합니다.
@@ -126,14 +126,14 @@ nexus-nas sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
 ### 5단계: 검증
 
 ```sh
-nexus-nas verify -data -acl -report verify.html /mnt/old/vol1 /mnt/new/vol1
+nxnas verify -data -acl -report verify.html /mnt/old/vol1 /mnt/new/vol1
 echo $?      # 0 이면 완전히 일치
 ```
 
 - `-data`를 주면 파일 내용을 **바이트 단위**로 비교합니다. 빼면 크기·시각·권한만 비교하므로 빠릅니다.
 - 대상에만 있는 파일, 빠진 파일, 내용이나 권한이 다른 파일을 보고서에 표시합니다.
 - 다른 도구로 복사한 데이터도 검증할 수 있습니다.
-- **`-data`에서만 `data` 차이가 나오면** 크기·시각은 같고 내용만 다른 파일입니다. 일반 sync는 크기·시각으로 비교하므로 이 파일을 고치지 않습니다. `nexus-nas sync -checksum 원본 대상`으로 내용까지 비교해 다시 복사하세요(verify -data만큼 시간이 걸립니다).
+- **`-data`에서만 `data` 차이가 나오면** 크기·시각은 같고 내용만 다른 파일입니다. 일반 sync는 크기·시각으로 비교하므로 이 파일을 고치지 않습니다. `nxnas sync -checksum 원본 대상`으로 내용까지 비교해 다시 복사하세요(verify -data만큼 시간이 걸립니다).
 - FIFO·소켓·장치 파일은 copy가 경고를 남기고 건너뛰며, verify도 차이가 아닌 경고로만 표시합니다.
 - 대상에 남은 `.fsmig-tmp-*` 파일(강제 종료된 복사의 흔적)은 "대상에만 있음"으로 보고합니다.
 
@@ -143,7 +143,7 @@ echo $?      # 0 이면 완전히 일치
 `-report-title`로 보고서 제목을 붙이면 여러 차수의 보고서를 구분하기 쉽습니다.
 
 ```sh
-nexus-nas verify -data -acl -report verify-1차.html -report-title "1차 검증 - 영업팀 NAS" /mnt/old/vol1 /mnt/new/vol1
+nxnas verify -data -acl -report verify-1차.html -report-title "1차 검증 - 영업팀 NAS" /mnt/old/vol1 /mnt/new/vol1
 ```
 
 | 영역 | 내용 |
@@ -159,7 +159,7 @@ nexus-nas verify -data -acl -report verify-1차.html -report-title "1차 검증 
 
 - 보고서는 파일 하나로 끝나며 인터넷 연결 없이 열립니다. 브라우저에서 인쇄(PDF 저장)하면 결과 보고서로 첨부할 수 있습니다.
 - 목록은 종류별로 최대 10,000건까지 담습니다. 전체는 `-log` 파일에 있습니다.
-- JSON 보고서는 나중에 HTML로 바꿀 수 있습니다: `nexus-nas report -title "제목" verify.json verify.html`. 원격 실행의 노드별 JSON(`nexus-nas-run-*/report-n0.json`)과 `summary.json`도 같은 방법으로 볼 수 있습니다.
+- JSON 보고서는 나중에 HTML로 바꿀 수 있습니다: `nxnas report -title "제목" verify.json verify.html`. 원격 실행의 노드별 JSON(`nxnas-run-*/report-n0.json`)과 `summary.json`도 같은 방법으로 볼 수 있습니다.
 - 예시 보고서와 화면: [docs/samples](docs/samples/README.md)
 
 ---
@@ -167,13 +167,13 @@ nexus-nas verify -data -acl -report verify-1차.html -report-title "1차 검증 
 ## 3. Windows (SMB) 마이그레이션
 
 Windows 서버에서 **관리자** 또는 **Backup Operators** 계정으로 실행합니다.
-nexus-nas가 Backup·Restore 권한을 자동으로 켜므로, ACL 때문에 읽을 수 없는 파일도 복사하고 소유자도 보존합니다.
+nxnas가 Backup·Restore 권한을 자동으로 켜므로, ACL 때문에 읽을 수 없는 파일도 복사하고 소유자도 보존합니다.
 
 ```bat
-nexus-nas scan -report scan.html \\oldfs\dept
-nexus-nas copy -acl -ads -log copy.log \\oldfs\dept \\newfs\dept
-nexus-nas sync -acl -ads -delete \\oldfs\dept \\newfs\dept
-nexus-nas verify -data -acl -ads -report verify.html \\oldfs\dept \\newfs\dept
+nxnas scan -report scan.html \\oldfs\dept
+nxnas copy -acl -ads -log copy.log \\oldfs\dept \\newfs\dept
+nxnas sync -acl -ads -delete \\oldfs\dept \\newfs\dept
+nxnas verify -data -acl -ads -report verify.html \\oldfs\dept \\newfs\dept
 ```
 
 - `-acl`: 보안 설명자(소유자, 그룹, DACL, SACL)를 원본 그대로 복사합니다.
@@ -186,7 +186,7 @@ nexus-nas verify -data -acl -ads -report verify.html \\oldfs\dept \\newfs\dept
 기존 도메인 계정을 새 도메인 계정으로 바꿔서 ACL을 복사합니다.
 
 ```bat
-nexus-nas copy -acl -idmap sidmap.txt \\oldfs\dept \\newfs\dept
+nxnas copy -acl -idmap sidmap.txt \\oldfs\dept \\newfs\dept
 ```
 
 `sidmap.txt` 예시:
@@ -214,12 +214,12 @@ verify에도 같은 `-idmap`을 주면 변환된 값을 기준으로 비교합�
 
 ### SMB로 마운트하는 원본: `iocharset=utf8`
 
-SMB(CIFS)는 서버가 이름을 유니코드로 바꿔 보내므로 nexus-nas에서 할 일이 없습니다.
+SMB(CIFS)는 서버가 이름을 유니코드로 바꿔 보내므로 nxnas에서 할 일이 없습니다.
 기존 NAS의 SMB 공유를 Linux에서 다음처럼 마운트하고 그 경로를 원본으로 씁니다. `-name-charset`은 주지 않습니다.
 
 ```sh
 mount -t cifs -o ro,iocharset=utf8,username=migr //oldnas/dept /mnt/old_nas
-nexus-nas scan -report scan.html /mnt/old_nas
+nxnas scan -report scan.html /mnt/old_nas
 ```
 
 - 기존 NAS의 SMB 설정에서 Unix 쪽 문자셋이 CP949(EUC-KR)로 되어 있어야 이름이 바르게 나옵니다(Samba는 `unix charset = CP949`).
@@ -228,19 +228,19 @@ nexus-nas scan -report scan.html /mnt/old_nas
 
 ### NFS로 마운트하는 원본: `-name-charset cp949`
 
-NFS는 이름 바이트를 그대로 넘기므로 nexus-nas가 복사하면서 바꿉니다.
+NFS는 이름 바이트를 그대로 넘기므로 nxnas가 복사하면서 바꿉니다.
 
 ```sh
 mount -o ro,noatime oldnas:/vol/dept /mnt/old_nas          # 원본: 읽기 전용
 mount newnas:/vol/dept /mnt/new_nas
 
 # 1. 사전 점검: 바꿀 이름, 바꿀 수 없는 이름, 255바이트 초과, 충돌을 미리 확인
-nexus-nas scan -name-charset cp949 -report scan.html /mnt/old_nas
+nxnas scan -name-charset cp949 -report scan.html /mnt/old_nas
 
 # 2. 복사, 증분 동기화, 검증: 모든 명령에 같은 -name-charset
-nexus-nas copy   -name-charset cp949 -acl -report copy.html /mnt/old_nas /mnt/new_nas
-nexus-nas sync   -name-charset cp949 -acl -delete /mnt/old_nas /mnt/new_nas
-nexus-nas verify -name-charset cp949 -acl -data -report verify.html /mnt/old_nas /mnt/new_nas
+nxnas copy   -name-charset cp949 -acl -report copy.html /mnt/old_nas /mnt/new_nas
+nxnas sync   -name-charset cp949 -acl -delete /mnt/old_nas /mnt/new_nas
+nxnas verify -name-charset cp949 -acl -data -report verify.html /mnt/old_nas /mnt/new_nas
 ```
 
 - **원본 이름은 읽기만 합니다.** UTF-8로 바꾼 이름은 대상에만 만듭니다.
@@ -249,7 +249,7 @@ nexus-nas verify -name-charset cp949 -acl -data -report verify.html /mnt/old_nas
 - 심볼릭 링크가 가리키는 경로도 같은 규칙으로 바꿉니다. 하드링크는 그대로 유지합니다.
 - `sync`와 `verify`는 원본 이름을 같은 규칙으로 바꿔 대상과 짝지어 비교합니다. `-delete`가 바꾼 이름을 "원본에 없음"으로 보고 지우는 일은 없습니다.
 - **`copy`, `sync`, `verify`에 모두 같은 값을 주세요.** `verify`에서 빼면 바꾼 이름이 전부 "대상에 없음"과 "대상에만 있음"으로 나옵니다.
-- `nexus-nas remote`에서는 명령 옵션에 넣으면 모든 노드에 전달됩니다.
+- `nxnas remote`에서는 명령 옵션에 넣으면 모든 노드에 전달됩니다.
 
 다음 이름은 대상에 만들 수 없으므로 건너뛰고 **오류**(유형: 이름 인코딩)로 남깁니다. `verify`에서는 이유와 함께 "대상에 없음"으로 나옵니다.
 
@@ -267,7 +267,7 @@ nexus-nas verify -name-charset cp949 -acl -data -report verify.html /mnt/old_nas
 ## 5. Unix 계정 번호가 바뀌는 경우 (UID/GID 매핑)
 
 ```sh
-sudo nexus-nas copy -acl -idmap uidmap.txt /mnt/old /mnt/new
+sudo nxnas copy -acl -idmap uidmap.txt /mnt/old /mnt/new
 ```
 
 ```
@@ -303,32 +303,32 @@ migrator@mover03      src=/mnt/oldnas/vol1 dst=/mnt/newnas/vol1
 
 ```sh
 # 1. 작업 계획: 원본 아래 2단계 깊이의 디렉터리를 3대에 용량 기준으로 균등 배분
-nexus-nas scan -plan-nodes 3 -plan-depth 2 -plan plan.json /mnt/old/vol1
+nxnas scan -plan-nodes 3 -plan-depth 2 -plan plan.json /mnt/old/vol1
 
 # 2. 사전 점검 (복사하지 않음): OS 감지, 바이너리 자동 배포, 경로와 권한 확인
-nexus-nas remote -hosts hosts.txt -plan plan.json -check copy -acl /mnt/old/vol1 /mnt/new/vol1
+nxnas remote -hosts hosts.txt -plan plan.json -check copy -acl /mnt/old/vol1 /mnt/new/vol1
 
 # 3. 분산 복사: 동시 실행 → 실패한 노드 재시도 → 마지막 sync → 리포트 통합
-nexus-nas remote -hosts hosts.txt -plan plan.json -report copy.html copy -acl /mnt/old/vol1 /mnt/new/vol1
+nxnas remote -hosts hosts.txt -plan plan.json -report copy.html copy -acl /mnt/old/vol1 /mnt/new/vol1
 
 # 4. 이후 증분 동기화와 검증도 같은 방식
-nexus-nas remote -hosts hosts.txt -plan plan.json sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
-nexus-nas remote -hosts hosts.txt -plan plan.json -report verify.html verify -data /mnt/old/vol1 /mnt/new/vol1
+nxnas remote -hosts hosts.txt -plan plan.json sync -acl -delete /mnt/old/vol1 /mnt/new/vol1
+nxnas remote -hosts hosts.txt -plan plan.json -report verify.html verify -data /mnt/old/vol1 /mnt/new/vol1
 ```
 
 - **remote 옵션의 위치:** `-hosts`, `-plan`, `-report` 같은 remote 옵션은 copy/sync/verify **앞에**, 복사 옵션은 **뒤에** 둡니다.
-- **진행 상황:** 화면에 `[n0]`, `[n1]` 같은 노드 표시와 함께 실시간으로 나옵니다. 노드별 로그와 리포트는 `nexus-nas-run-<시각>/` 디렉터리에 저장됩니다.
+- **진행 상황:** 화면에 `[n0]`, `[n1]` 같은 노드 표시와 함께 실시간으로 나옵니다. 노드별 로그와 리포트는 `nxnas-run-<시각>/` 디렉터리에 저장됩니다.
 - **실패와 중단:** 실패한 노드는 자동으로 두 번까지 다시 실행합니다(`-retries`). Ctrl+C를 누르면 원격 작업도 15초 안에 정리되고, 같은 명령을 다시 실행하면 이어서 진행합니다.
 - **SSH 포트와 키:** `-ssh-opt "-o Port=2222" -ssh-opt "-i ~/.ssh/mig_key"`처럼 지정합니다.
 - **Windows 노드:** OpenSSH Server가 설치돼 있어야 하고, 기본 셸이 cmd.exe(Windows 기본값)여야 합니다.
 
-ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `nexus-nas copy -plan plan.json -node 0 ...`(서버마다 0, 1, 2)을 실행한 뒤, 한 서버에서 `nexus-nas sync`를 한 번 실행하면 됩니다.
+ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `nxnas copy -plan plan.json -node 0 ...`(서버마다 0, 1, 2)을 실행한 뒤, 한 서버에서 `nxnas sync`를 한 번 실행하면 됩니다.
 
 ---
 
 ## 7. 부하 제어: 대역폭, 파일 수, 시간대 스케줄, 종료 시각
 
-운영 중인 NAS에 부담을 주지 않도록 속도를 조절합니다. scan, copy, sync, verify에 모두 쓸 수 있고, `nexus-nas remote`로 실행하면 각 노드에 그대로 전달됩니다.
+운영 중인 NAS에 부담을 주지 않도록 속도를 조절합니다. scan, copy, sync, verify에 모두 쓸 수 있고, `nxnas remote`로 실행하면 각 노드에 그대로 전달됩니다.
 
 | 옵션 | 기능 | 예시 |
 |---|---|---|
@@ -342,7 +342,7 @@ ssh를 쓸 수 없는 환경이라면 각 서버에서 직접 `nexus-nas copy -p
 ### 시간대별 QoS 스케줄
 
 ```sh
-nexus-nas sync -acl -delete \
+nxnas sync -acl -delete \
   -schedule "Mon-Fri 08:00-19:00=100M/2000; Mon-Fri 12:00-13:00=pause; Sat,Sun 00:00-24:00=1G; *=0" \
   /mnt/old /mnt/new
 ```
@@ -372,7 +372,7 @@ nexus-nas sync -acl -delete \
 
 ```sh
 # crontab: 매일 20:00 시작, 07:30 자동 종료. 다음 날 이어서 진행
-0 20 * * *  nexus-nas sync -acl -delete -stop-at 07:30 -log /var/log/nexus-nas.log /mnt/old /mnt/new
+0 20 * * *  nxnas sync -acl -delete -stop-at 07:30 -log /var/log/nxnas.log /mnt/old /mnt/new
 ```
 
 시간 제한으로 멈추면 종료 코드는 **5**입니다. 진행 중이던 파일은 정리되고, 다시 실행하면 이어서 진행합니다.
@@ -385,7 +385,7 @@ nexus-nas sync -acl -delete \
 - **원본 이름 목록:** 한 디렉터리의 원본 이름 목록은 20만 개까지만 메모리에 둡니다. 그보다 크면 삭제 대상인지 확인할 때 원본을 직접 조회하는 방식으로 자동 전환합니다.
 - **디렉터리 목록:** 복사 뒤 시각·권한을 맞추기 위한 디렉터리 목록은 20만 개를 넘으면 임시 디스크로 내려갑니다. 위치는 `TMPDIR`(Unix) 또는 `TMP`(Windows)로 지정합니다.
 - **멀티스레드:** 원격 NAS는 왕복 지연이 크므로, 작은 파일이 많으면 `-parallel`을 32~64로 높이세요.
-- **여러 서버:** 그래도 느리면 6장의 `nexus-nas remote`로 서버 여러 대에 나눕니다.
+- **여러 서버:** 그래도 느리면 6장의 `nxnas remote`로 서버 여러 대에 나눕니다.
 
 **실측 (Linux VM, CPU 8코어, 로컬 디스크, 파일 50만 개, 그중 한 디렉터리에 20만 개)**
 
@@ -459,17 +459,17 @@ nexus-nas sync -acl -delete \
 | `-retries 2`, `-retry-wait 15s` | 재시도 횟수와 간격 |
 | `-no-final-sync` | 마지막 sync 생략 |
 | `-out 디렉터리` | 노드별 로그와 리포트 저장 위치 |
-| `-remote-dir 디렉터리` | 원격 작업 디렉터리 (기본 `~/.nexus-nas`) |
+| `-remote-dir 디렉터리` | 원격 작업 디렉터리 (기본 `~/.nxnas`) |
 | `-bin-dir 디렉터리` | 다른 플랫폼용 바이너리 위치 |
 | `-ssh`, `-scp`, `-ssh-opt` | ssh 클라이언트와 옵션 |
 
 ### 기타 명령
 
 ```sh
-nexus-nas probe /mnt/src /mnt/dst      # 이 서버에서 경로 접근과 권한 점검
-nexus-nas report verify.json verify.html   # JSON 보고서를 한국어 HTML 보고서로 변환 (-title 로 제목 지정)
-nexus-nas version
-nexus-nas help
+nxnas probe /mnt/src /mnt/dst      # 이 서버에서 경로 접근과 권한 점검
+nxnas report verify.json verify.html   # JSON 보고서를 한국어 HTML 보고서로 변환 (-title 로 제목 지정)
+nxnas version
+nxnas help
 ```
 
 ---
@@ -489,8 +489,8 @@ nexus-nas help
 컷오버 스크립트 예시:
 
 ```sh
-nexus-nas sync -acl -delete "$SRC" "$DST" || exit 1
-nexus-nas verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
+nxnas sync -acl -delete "$SRC" "$DST" || exit 1
+nxnas verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 ```
 
 ---
@@ -500,7 +500,7 @@ nexus-nas verify -data -acl "$SRC" "$DST" && echo "검증 완료, 전환 가능"
 배포 폴더의 `test/acceptance.sh`가 복사, 증분 동기화, 검증, 손상 탐지, QoS, 분산 계획을 자동으로 시험합니다(Unix 전용).
 
 ```sh
-sh test/acceptance.sh ./nexus-nas-1.4.0-linux-amd64 /tmp/nexus-nas-acc
+sh test/acceptance.sh ./nxnas-1.4.0-linux-amd64 /tmp/nxnas-acc
 ```
 
 - 항목마다 PASS/FAIL을 출력하고, 실패가 하나라도 있으면 종료 코드 1을 돌려줍니다.
@@ -515,7 +515,7 @@ sh test/acceptance.sh ./nexus-nas-1.4.0-linux-amd64 /tmp/nexus-nas-acc
 | Linux, 일반 계정, `setfacl` 있음 | 49 |
 | AIX·Solaris 등, root (`setfacl` 없음) | 44 |
 | 일반 계정, `setfacl` 없음 | 43 |
-- `NEXUS_NAS_SSH_HOST=user@host`를 주면 `remote -check`도 시험합니다.
+- `NXNAS_SSH_HOST=user@host`를 주면 `remote -check`도 시험합니다.
 
 ## 12. 문제 해결
 
@@ -546,5 +546,5 @@ sh test/acceptance.sh ./nexus-nas-1.4.0-linux-amd64 /tmp/nexus-nas-acc
 - **remote의 Windows 노드:** 기본 셸이 cmd.exe인 경우만 지원합니다.
 - **특수 파일:** FIFO, 소켓, 장치 파일은 복사하지 않습니다(경고만 남김).
 - **분산 계획:** 논리 크기 기준으로 나누므로 sparse 파일이 많으면 노드 부하가 한쪽으로 치우칠 수 있습니다.
-- **동시 실행:** `sync -delete`는 같은 대상에 다른 nexus-nas가 쓰고 있지 않을 때 실행하세요. 다른 실행이 일시 정지(pause) 중이면 그 임시 파일을 지울 수 있습니다.
+- **동시 실행:** `sync -delete`는 같은 대상에 다른 nxnas가 쓰고 있지 않을 때 실행하세요. 다른 실행이 일시 정지(pause) 중이면 그 임시 파일을 지울 수 있습니다.
 - **실기 검증 범위:** Linux에서는 실제 데이터와 실제 SSH로 검증했습니다. Windows, AIX, Solaris 실기 검증은 아직입니다. 운영 데이터에 쓰기 전에 시험 볼륨으로 먼저 확인하세요.

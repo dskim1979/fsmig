@@ -99,7 +99,7 @@ func (p Platform) Join(args []string) string {
 	return strings.Join(q, " ")
 }
 
-// Exec turns a home-relative path ("".nexus-nas/x") into something runnable.
+// Exec turns a home-relative path ("".nxnas/x") into something runnable.
 func (p Platform) Exec(rel string) string {
 	if p.Windows() {
 		return strings.ReplaceAll(rel, "/", `\`)

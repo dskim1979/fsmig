@@ -230,7 +230,7 @@ func detailKo(kind, detail string) string {
 	switch {
 	case detail == "only in target":
 		return "원본에는 없고 대상에만 있습니다"
-	case strings.Contains(detail, "leftover nexus-nas temp file"), strings.Contains(detail, "leftover fsmig temp file"):
+	case strings.Contains(detail, "leftover nxnas temp file"), strings.Contains(detail, "leftover fsmig temp file"):
 		return "중단된 실행이 남긴 임시 파일입니다. sync -delete로 정리됩니다"
 	case strings.HasSuffix(detail, " not in target"):
 		k := strings.TrimSuffix(detail, " not in target")
@@ -289,7 +289,7 @@ var noteRules = []struct {
 	{"SeBackupPrivilege not held", "SeBackupPrivilege가 없어 읽기 권한이 없는 파일은 실패합니다. 관리자 또는 Backup Operators로 실행하세요."},
 	{"SeRestorePrivilege not held", "SeRestorePrivilege가 없어 파일 소유자를 유지하지 않습니다."},
 	{"SeSecurityPrivilege not held", "SeSecurityPrivilege가 없어 감사 ACL(SACL)은 복사하지 않습니다."},
-	{"distributed run: when all nodes are done", "분산 실행: 모든 노드가 끝나면 -plan 없이 'nexus-nas sync'를 한 번 더 실행해 공유 디렉터리 시각을 맞추세요."},
+	{"distributed run: when all nodes are done", "분산 실행: 모든 노드가 끝나면 -plan 없이 'nxnas sync'를 한 번 더 실행해 공유 디렉터리 시각을 맞추세요."},
 }
 
 func noteKo(n string) string {
@@ -329,7 +329,7 @@ func statusKo(st string) (label, class string) {
 	return st, "warn"
 }
 
-// exitFor maps a status to the process exit code nexus-nas returns for it.
+// exitFor maps a status to the process exit code nxnas returns for it.
 func exitFor(s *Summary) int {
 	st := s.Status
 	switch {

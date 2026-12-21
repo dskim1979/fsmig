@@ -119,7 +119,7 @@ func TestReportHTML(t *testing.T) {
 		}
 	}
 
-	// JSON -> LoadSummary -> HTML (nexus-nas report)
+	// JSON -> LoadSummary -> HTML (nxnas report)
 	js := filepath.Join(t.TempDir(), "r.json")
 	if err := sum.WriteReport(js); err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestReportHTML(t *testing.T) {
 }
 
 func TestReportRemoteNodes(t *testing.T) {
-	s := &Summary{Tool: "nexus-nas", Version: Version, Command: "copy", Status: "node failure", Platform: "remote",
+	s := &Summary{Tool: "nxnas", Version: Version, Command: "copy", Status: "node failure", Platform: "remote",
 		Counters: map[string]int64{"copied": 10, "errors": 0},
 		Notes:    []string{"n0 hostA: ok (1s, 1 attempt(s))", "n1 hostB: failed: ssh connection (0s, 3 attempt(s))"},
 		Nodes: []NodeResult{
